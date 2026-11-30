@@ -37,6 +37,31 @@ behavior.
 
 ## Important data and behavior contracts
 
+- `LandingPage` is the public signed-out entry on web/Android. Keep previews
+  illustrative and independent of financial data. Its account buttons open
+  `AuthModal`; closing returns to the introduction. Recovery bypasses it and
+  `?delete-account` opens sign-in. Preserve session, hydration and passcode gates.
+  Sections live in `src/components/landing/` (`HeroScene`, `FeatureShowcase`,
+  `FeatureBento`) and share `landingMotion.ts`: CSS 3D transforms driven by
+  custom properties set from pointer, drag, scroll and device-tilt input, with no
+  animation library. Motion is wrapped in `prefers-reduced-motion: no-preference`
+  and the hero has a pause control.
+  The `lp-root` wrapper's `data-auth` (idle|open|closing) and `data-layout`
+  (side >= 760px, sheet below) drive the choreography: `side` recedes `.lp` left
+  and opens the form as a right drawer; `sheet` slides `.lp` down and reveals the
+  form from the clicked button (`origin`). `.lp` is `inert` only while `open`, so
+  focus returns to the trigger during `closing`. Mandatory password recovery
+  renders `AuthModal` with `solo` and no close. Keep `clip-path`/opacity off
+  ancestors of `backdrop-filter` in `AuthModal.css`; `index.css` identity-glass
+  `!important` rules are beaten by specificity there. `AuthModal` animates mode
+  changes, the OTP step, error shake/success states and `PasswordField`'s
+  `data-met` checklist. `@types/react` is not installed, so give wrapper
+  components `children?: ReactNode`.
+  Validate with `IdentityGlass.regression.test.tsx`, `AppLaunchLoader.test.tsx`
+  and `authFlow.test.ts`, then check a signed-out browser at 320/390/800/1440px:
+  no horizontal overflow, drag/scroll/tilt, Sign in/up open/close, Back/Escape,
+  reduced motion and both themes. Real OTP needs a mocked Supabase; the native
+  Android build is not covered by browser checks.
 - Financial records are account-owner scoped in Supabase. Preserve verified
   user checks, RLS policies and schema-fallback behavior.
 - A `Transaction` uses `title` for the displayed transaction description;
@@ -205,6 +230,18 @@ behavior.
   without interrupting install cleanup.
   Main Settings navigation resets nested activity keys and clears subpage
   requests/search through `SettingsView.resetToMenuRequest`.
+- `src/components/AdminView.tsx` uses the existing admin-only RPCs in
+  `src/services/adminService.ts`; keep authorization in `supabase_admin.sql`.
+  KPI groups start collapsed with totals in their summaries. User cards show
+  plan, email verification and activity badges; separate native details controls
+  expose identity/sign-in timestamps, cloud-record counts and management actions.
+  Search includes user IDs, combines with filters and supports directory sorting.
+  Activity is heartbeat-based, not online presence; counts are not balances.
+  Preserve email-confirmed deletion and self/admin suspension/deletion guards.
+  Management actions are disabled during refresh/mutation; grant validation
+  errors stay inside the grant dialog rather than behind its overlay.
+  Validate with `node --import tsx --test src/components/AdminView.test.tsx`,
+  lint/build and an isolated synthetic-data browser at mobile/desktop sizes.
 - `createSampleData` in `src/data/initialData.ts` gives each explicit demo load
   fresh IDs and remaps account links so old tombstones cannot resurrect. Demo
   loading preserves custom data/categories; remove an existing demo set before

@@ -43,7 +43,7 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({ label, value, onCh
       {showRequirements && (
         <ul id={`${id}-requirements`} className="mt-2 space-y-1 text-[10px]" aria-label="Password requirements">
           {passwordRequirements(value).map(requirement => (
-            <li key={requirement.label} className={requirement.met ? 'text-emerald-500' : 'text-content-2'}>
+            <li key={`${requirement.label}-${requirement.met}`} data-met={requirement.met} className={requirement.met ? 'text-emerald-500' : 'text-content-2'}>
               {requirement.met ? 'Met: ' : 'Pending: '}{requirement.label}
             </li>
           ))}

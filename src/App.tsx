@@ -170,7 +170,7 @@ const AdminView = lazy(() => import('./components/AdminView').then((module) => (
 const NotificationPromptModal = lazy(() => import('./components/NotificationPromptModal').then((module) => ({ default: module.NotificationPromptModal })));
 const SmsSimulatorWidget = lazy(() => import('./components/SmsSimulatorWidget').then((module) => ({ default: module.SmsSimulatorWidget })));
 const EditTransactionModal = lazy(() => import('./components/EditTransactionModal').then((module) => ({ default: module.EditTransactionModal })));
-const AuthModal = lazy(() => import('./components/AuthModal').then((module) => ({ default: module.AuthModal })));
+const LandingPage = lazy(() => import('./components/LandingPage'));
 const ConfirmationModal = lazy(() => import('./components/ConfirmationModal').then((module) => ({ default: module.ConfirmationModal })));
 const BudgetPushNotificationBanner = lazy(() => import('./components/BudgetPushNotificationBanner').then((module) => ({ default: module.BudgetPushNotificationBanner })));
 const EmiConfirmationPromptModal = lazy(() => import('./components/EmiConfirmationPromptModal').then((module) => ({ default: module.EmiConfirmationPromptModal })));
@@ -510,6 +510,8 @@ export default function App() {
   // their data private based on this session's real JWT.
   const [authUser, setAuthUser] = useState<{ id: string; name: string; email: string } | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [publicAuthMode, setPublicAuthMode] = useState<'login' | 'register' | null>(() =>
+    new URLSearchParams(window.location.search).has('delete-account') ? 'login' : null);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
   const passwordRecoveryRef = useRef(false);
   const isAuthenticated = Boolean(authUser);
@@ -1501,8 +1503,7 @@ export default function App() {
 
   // Bootstraps the real auth session on launch, and reacts to sign-in /
   // sign-out / password-recovery in real time. This — not a locally-editable
-  // flag — is the actual gate that decides whether the mandatory login
-  // screen or the app itself is shown.
+  // flag — is the actual gate between the public entry and the private app.
   useEffect(() => {
     let active = true;
     let authEventReceived = false;
@@ -1542,6 +1543,7 @@ export default function App() {
       }
 
       if (event === 'SIGNED_OUT') {
+        setPublicAuthMode(passwordRecoveryRef.current ? 'login' : null);
         passwordRecoveryRef.current = false;
         setAuthUser(null);
         setIsPasswordRecovery(false);
@@ -3471,23 +3473,12 @@ export default function App() {
     );
   }
 
-  // 0.5. Mandatory Sign-In Gate — this is now a real multi-tenant, cloud-backed
-  // app: every account's data lives in the same Supabase project, kept
-  // private per-user by Row Level Security. There is no "close and continue
-  // as guest" — an account is required, and the login screen cannot be
-  // dismissed without actually signing in/registering (or verifying a
-  // password-recovery link).
+  // Dismissing ordinary authentication only returns to the public introduction.
   if (!authUser || isPasswordRecovery) {
     return (
       <Suspense fallback={<AppLaunchLoader reduceMotion={reduceMotion} />}>
-        <AuthModal
-          key={isPasswordRecovery ? 'recovery' : 'login'}
-          initialMode={isPasswordRecovery ? 'set_new_password' : 'login'}
-          canClose={false}
-          onClose={() => {}}
-          onSuccess={handleAuthSuccess}
-          settings={settings}
-        />
+        <LandingPage mode={isPasswordRecovery ? 'set_new_password' : publicAuthMode}
+          onModeChange={setPublicAuthMode} onSuccess={handleAuthSuccess} />
       </Suspense>
     );
   }

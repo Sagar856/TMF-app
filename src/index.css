@@ -911,6 +911,7 @@ main:focus {
 
 .app-viewport,
 .identity-glass,
+.lp,
 .palette-home-preview,
 .palette-apply {
   --glass-accent: hsl(calc(256.129032 + var(--ui-hue-shift, 0)) 85.321101% 78.627451%);
@@ -1059,6 +1060,7 @@ main:focus {
 
 .light .app-viewport,
 .light .identity-glass,
+.light .lp,
 .light .palette-home-preview,
 .light .palette-apply {
   --glass-accent: hsl(calc(259.487179 + var(--ui-hue-shift, 0)) 46.613546% 49.215686%);

@@ -27,10 +27,29 @@ No server you have to run or pay for. **This is a real multi-tenant app**:
 every user shares the one Supabase project you configure (below) via a real
 email/password account — nobody needs their own Supabase account, and nobody
 can see another user's data (enforced by Postgres Row Level Security, not by
-the app). Authentication is mandatory. A build without Supabase configuration
-shows a sign-in-unavailable screen rather than falling through to cached data.
+the app). Authentication is mandatory for the private workspace. A build without
+Supabase configuration still shows the public introduction, but its account forms
+report that sign-in is unavailable rather than falling through to cached data.
 
 ## App appearance
+
+Signed-out visitors on web and Android first see a public, 3D-motion overview of
+payment capture, category budgets, accounts, investments, loans, goals and MINA.
+The top-right **Sign up** opens registration; **Sign in** is beside it. The
+layered 3D stack in the hero follows the pointer or device tilt, spins when
+dragged and bursts when tapped; a pinned 3D phone steps through the features as
+you scroll, and the feature tiles tilt under the pointer. The stack, phone and
+tiles are illustrative examples, not account data. The hero animation can be
+paused, and all motion is replaced by static content when reduced motion is
+enabled.
+
+Choosing **Sign in** or **Sign up** is choreographed: on wider screens the page
+recedes to the left while the form opens as a drawer from the right, and on
+phones the page slides down while the form opens from the tapped button. The
+form, its validation messages, the email-code step and the password checklist
+animate too. Closing (the close button, Escape or Android Back) plays the same
+motion in reverse. Returning signed-in users go straight to their usual unlock or
+workspace flow.
 
 On Windows, Vite keeps its generated dependency cache in a per-checkout
 `minarth-vite-<hash>` directory inside the user's temporary directory, outside
@@ -260,6 +279,19 @@ is automatically kept private from every other user via RLS.
    [`supabase_admin.sql`](supabase_admin.sql) so the authorized admin data wipe
    remains compatible with the transaction guard.
 
+   **Admin console:** KPI groups (Users and subscriptions / Application usage)
+   start collapsed with summary totals. Expand a group to see all metrics.
+   The user directory supports name, email and user-ID search, subscription/activity
+   filters and sorting by join date, recent activity, sessions or name.
+   Each card shows access/verification badges and an activity overview; expand
+   **User details** for the user ID, sign-in/activity timestamps, subscription
+   expiry and individual cloud-record counts. **Manage user** contains the
+   existing subscription, suspension and deletion actions. Deletion still
+   requires email confirmation; self/admin suspension and deletion stay blocked.
+   Activity means recorded app heartbeats, not continuous online presence, and
+   record counts do not expose balances. This UI uses the existing admin RPCs;
+   no additional SQL migration is required for the console layout.
+
 3. In Supabase Auth settings, enable **Email**, **Allow new users to sign up**
    and **Confirm email**. Update **both Confirm signup and Magic Link** email
    templates to display the code, for example:
@@ -322,9 +354,8 @@ is automatically kept private from every other user via RLS.
    the Supabase dashboard. The in-app error message always tells you the
    exact URL it tried to use, so you know exactly what to paste in.
 
-Signing in is now mandatory to use the app at all once Supabase is
-configured (there is no close/skip button on the login screen) — this is
-what makes per-user data isolation possible in the first place.
+Closing sign-in or registration returns to the public introduction, never a
+guest workspace. Password recovery opens its required password form directly.
 
 ## Settings cloud sync
 

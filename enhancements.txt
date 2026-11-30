@@ -28,3 +28,31 @@ A R T H I M N
 *5. location co-ordinate extraction in redable format
 
 1. Admin login for subscriptions & user management
+
+
+
+
+
+30/11/26
+
+1. OTP animation
+2. Profile photo edit options.
+3. New pnb sms is not tracked
+4. make budgets 0 for new users
+5. MINA should be able to make in app changes 
+and get data details as - recent transactions,
+ investment information, loans information, 
+ existing settings information, 
+ should be able to set settings based on users request, 
+ should be able to add transaction with follow up questions.
+6. Change MINA's existing model if required for better processing.
+7. There should nothing be opened or before authentication is completed for APP & web both, except sms parcer notifications, & app updates & budget alerts.
+8. email OTP / reset password sending limit for per user
+9. Raise daily notification at 9PM as - review/add your today's transactions
+10. secure app for multiple logins from bots
+11. It should also track for UPI app(Phone pay, gPay, amazon pay, paytm, and rest UPI apps) notifications as well ( handle duplicates in this)
+12. how can we setup two step verification for user's email.
+13. web/android app navigation bar animation
+14. light theme animation -  it should light up from light theme button slowely changing the app's theme like a light glows.
+15. same for dark theme.
+16. landing page- when form is opened, left side content should also be visible.

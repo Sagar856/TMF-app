@@ -1,40 +1,115 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { X, Mail, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useRef, useState, type ReactNode } from 'react';
+import { X, Mail, CheckCircle2, Check, Loader2 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { BrandMark } from './BrandMark';
 import { PasswordField } from './PasswordField';
 import { UserSettings } from '../types/finance';
 import { useDialog } from '../hooks/useDialog';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { isStrongPassword } from '../utils/passwordPolicy';
+import { cssVars, useIsoLayoutEffect } from './landing/landingMotion';
 import { createEmailRegistration, EmailAlreadyRegisteredError, getSupabaseClient, sendPasswordResetEmail, verifyPasswordRecoveryCode, signInUser, updatePassword } from '../services/supabaseClient';
+import './AuthModal.css';
 
 type AuthMode = 'login' | 'register' | 'verify_email' | 'forgot_password' | 'set_new_password';
+type BusyAction = 'send' | 'verify' | 'submit' | 'recovery' | null;
+type OtpState = 'idle' | 'ready' | 'verifying' | 'error' | 'success';
 interface AuthModalProps {
   initialMode?: AuthMode;
   onClose: () => void;
   onSuccess: (user: { name: string; emailOrPhone: string }) => void;
   settings?: UserSettings;
   canClose?: boolean;
+  /** True while the exit animation plays; the dialog is already inert and detached from Back/Escape. */
+  closing?: boolean;
+  /** Viewport centre of the control that opened the form; the form grows from (and shrinks back to) it. */
+  origin?: { x: number; y: number };
+  /** `side` is a right-hand drawer, `sheet` fills the screen. */
+  layout?: 'side' | 'sheet';
+  /** No landing page behind the form (mandatory password recovery), so keep a solid backdrop. */
+  solo?: boolean;
 }
 
-export const AuthModal: React.FC<AuthModalProps> = ({ initialMode = 'login', onClose, onSuccess, canClose = true }) => {
+const COLLAPSE_MS = 340;
+const CELEBRATE_MS = 1100;
+
+/** Animates its content open and closed. Content stays mounted while it closes, then unmounts. */
+function Collapse({ open, children }: { open: boolean; children?: ReactNode }) {
+  const reduced = useReducedMotion();
+  const [mounted, setMounted] = useState(open);
+  const last = useRef(children);
+  if (open) last.current = children;
+  useEffect(() => {
+    if (open) { setMounted(true); return; }
+    const timer = setTimeout(() => setMounted(false), reduced ? 0 : COLLAPSE_MS);
+    return () => clearTimeout(timer);
+  }, [open, reduced]);
+  if (!open && !mounted) return null;
+  return (
+    <div className="auth-collapse" data-open={open} inert={!open}>
+      <div>{open ? children : last.current}</div>
+    </div>
+  );
+}
+
+function Spinner() {
+  return <Loader2 className="auth-spin h-3.5 w-3.5" aria-hidden="true" />;
+}
+
+interface OtpEntryProps {
+  id: string; name: string; label: string; value: string; onChange: (value: string) => void; state: OtpState;
+  shake: number; readOnly: boolean; strict?: boolean; buttonLabel: string; onVerify: () => void; buttonDisabled: boolean;
+  inputClass: string; actionClass: string;
+}
+
+function OtpEntry({ id, name, label, value, onChange, state, shake, readOnly, strict, buttonLabel, onVerify, buttonDisabled, inputClass, actionClass }: OtpEntryProps) {
+  return (
+    <div className="auth-otp space-y-2" data-state={state} data-shake={shake ? (shake % 2 ? 'a' : 'b') : undefined}>
+      <label htmlFor={id} className="block text-[10px] text-content-2 uppercase">{label}</label>
+      <div className="flex gap-2">
+        <input id={id} name={name} value={value} onChange={event => onChange(event.target.value)} inputMode="numeric"
+          autoComplete="one-time-code" {...(strict ? { pattern: '[0-9]{6,10}', minLength: 6 } : {})} maxLength={10}
+          readOnly={readOnly} aria-invalid={state === 'error' || undefined} className={`${inputClass} auth-input min-w-0 flex-1 tracking-widest`} />
+        <button type="button" onClick={onVerify} disabled={buttonDisabled} className={`${actionClass} auth-action`}>
+          {state === 'verifying' && <Spinner />}{buttonLabel}
+        </button>
+      </div>
+      <span className="auth-otp-dots" aria-hidden="true">
+        {Array.from({ length: Math.max(6, value.length) }, (_, index) => <i key={index} data-on={index < value.length} />)}
+      </span>
+      <span className="auth-otp-check" aria-hidden="true"><Check className="h-6 w-6" /></span>
+    </div>
+  );
+}
+
+export const AuthModal: React.FC<AuthModalProps> = ({
+  initialMode = 'login', onClose, onSuccess, canClose = true, closing = false, origin, layout = 'side', solo = false,
+}) => {
+  const reduced = useReducedMotion();
   const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [direction, setDirection] = useState<'forward' | 'back'>('forward');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [otp, setOtp] = useState('');
+  const [otpInvalid, setOtpInvalid] = useState(false);
+  const [otpShake, setOtpShake] = useState(0);
+  const [celebrating, setCelebrating] = useState(false);
+  const [entered, setEntered] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [verifiedEmail, setVerifiedEmail] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<BusyAction>(null);
   const [resendAfter, setResendAfter] = useState(0);
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState('');
+  const [errorSeq, setErrorSeq] = useState(0);
   const [success, setSuccess] = useState('');
   const [existingEmail, setExistingEmail] = useState('');
   const registration = useRef<ReturnType<typeof createEmailRegistration> | null>(null);
   const emailRevision = useRef(0);
-  const dialogRef = useDialog({ isOpen: true, onClose: () => { if (canClose && !busy) onClose(); } });
+  const busy = busyAction !== null;
+  const dialogRef = useDialog({ isOpen: !closing, onClose: () => { if (canClose && !busy && !closing) onClose(); } });
   const configured = Boolean(getSupabaseClient());
   const registering = mode === 'register' || mode === 'verify_email';
   const normalizedEmail = email.trim().toLowerCase();
@@ -43,6 +118,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialMode = 'login', onC
   const passwordsMatch = Boolean(confirmPassword && password === confirmPassword);
   const cooldown = Math.max(0, Math.ceil((resendAfter - now) / 1000));
   const nativeRecovery = Capacitor.isNativePlatform() && mode === 'forgot_password';
+  const otpReady = /^\d{6,10}$/.test(otp);
+  const otpState: OtpState = celebrating ? 'success' : busyAction === 'verify' || busyAction === 'recovery' ? 'verifying'
+    : otpInvalid ? 'error' : otpReady ? 'ready' : 'idle';
 
   useEffect(() => {
     if (!resendAfter) return;
@@ -50,19 +128,48 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialMode = 'login', onC
     return () => clearInterval(timer);
   }, [resendAfter]);
 
+  useEffect(() => {
+    if (!celebrating) return;
+    const timer = setTimeout(() => setCelebrating(false), CELEBRATE_MS);
+    return () => clearTimeout(timer);
+  }, [celebrating]);
+
+  // After the opening sequence, later form changes (mode switches) use a shorter stagger.
+  useEffect(() => {
+    const timer = setTimeout(() => setEntered(true), 1400);
+    return () => clearTimeout(timer);
+  }, []);
+
   useEffect(() => () => { registration.current?.reset(); }, []);
 
-  const clearFeedback = () => { setError(''); setSuccess(''); };
+  // The form grows from the control that opened it, so measure where that point sits inside the panel.
+  useIsoLayoutEffect(() => {
+    const panel = dialogRef.current;
+    if (!panel) return;
+    const x = origin?.x ?? (solo ? window.innerWidth / 2 : window.innerWidth - 64);
+    const y = origin?.y ?? (solo ? window.innerHeight / 2 : 36);
+    const cx = Math.min(panel.offsetWidth, Math.max(0, x - panel.offsetLeft));
+    const cy = Math.min(panel.offsetHeight, Math.max(0, y - panel.offsetTop));
+    const radius = Math.hypot(Math.max(cx, panel.offsetWidth - cx), Math.max(cy, panel.offsetHeight - cy)) + 32;
+    panel.style.setProperty('--cx', `${cx}px`);
+    panel.style.setProperty('--cy', `${cy}px`);
+    panel.style.setProperty('--cr', `${radius}px`);
+  }, [dialogRef, origin?.x, origin?.y, layout, solo]);
+
+  const clearFeedback = () => { setError(''); setSuccess(''); setOtpInvalid(false); };
+  const fail = (message: string) => { setError(message); setErrorSeq(count => count + 1); };
   const changeMode = (next: AuthMode) => {
     emailRevision.current++;
     registration.current?.reset();
     registration.current = null;
+    setDirection(next === 'login' ? 'back' : 'forward');
     setMode(next);
     // Login/autofill values must never become signup or recovery password values.
     setPassword('');
     setConfirmPassword('');
     setOtp('');
     setCodeSent(false);
+    setCelebrating(false);
     setVerifiedEmail('');
     setExistingEmail('');
     clearFeedback();
@@ -73,26 +180,33 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialMode = 'login', onC
     setEmail(value);
     setVerifiedEmail('');
     setCodeSent(false);
+    setCelebrating(false);
     setOtp('');
     setExistingEmail('');
     clearFeedback();
   };
+  const changeOtp = (value: string) => { setOtp(value); setOtpInvalid(false); };
   const reportError = (reason: unknown, fallback: string) => {
-    setError(reason instanceof Error ? reason.message : fallback);
+    fail(reason instanceof Error ? reason.message : fallback);
+  };
+  const failOtp = (reason: unknown, fallback: string) => {
+    reportError(reason, fallback);
+    setOtpInvalid(true);
+    setOtpShake(count => count + 1);
   };
 
   const sendCode = async () => {
     clearFeedback();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setError('Enter a valid email address first.');
+      fail('Enter a valid email address first.');
       return;
     }
     if (Date.now() < resendAfter) {
-      setError('Please wait before requesting another code.');
+      fail('Please wait before requesting another code.');
       return;
     }
     const revision = emailRevision.current;
-    setBusy(true);
+    setBusyAction('send');
     setVerifiedEmail('');
     setOtp('');
     try {
@@ -112,39 +226,40 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialMode = 'login', onC
         reportError(reason, 'Could not send a code. Please try again.');
       }
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
   const verifyCode = async () => {
     clearFeedback();
     const revision = emailRevision.current;
-    setBusy(true);
+    setBusyAction('verify');
     try {
       if (!registration.current) throw new Error('Request a code first.');
       await registration.current.verifyCode(normalizedEmail, otp.trim());
       if (revision !== emailRevision.current) return;
       setVerifiedEmail(normalizedEmail);
+      setCelebrating(!reduced);
       setSuccess('Email verified. Set your password, then create your account.');
     } catch (reason) {
-      reportError(reason, 'Verification failed. Request a new code.');
+      failOtp(reason, 'Verification failed. Request a new code.');
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     clearFeedback();
-    if (!configured) { setError('Cloud backend is not configured for this build.'); return; }
-    if (registering && !emailVerified) { setError('Verify your email before creating an account.'); return; }
+    if (!configured) { fail('Cloud backend is not configured for this build.'); return; }
+    if (registering && !emailVerified) { fail('Verify your email before creating an account.'); return; }
     if ((registering || mode === 'set_new_password') && (!strong || !passwordsMatch)) {
-      setError('Complete the password requirements and make both passwords match.');
+      fail('Complete the password requirements and make both passwords match.');
       return;
     }
     if (nativeRecovery && Date.now() < resendAfter) {
-      setError('Please wait before requesting another recovery email.');
+      fail('Please wait before requesting another recovery email.');
       return;
     }
-    setBusy(true);
+    setBusyAction('submit');
     try {
       if (mode === 'forgot_password') {
         await sendPasswordResetEmail(normalizedEmail);
@@ -172,124 +287,139 @@ export const AuthModal: React.FC<AuthModalProps> = ({ initialMode = 'login', onC
     } catch (reason) {
       reportError(reason, 'Authentication failed. Please try again.');
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
   const verifyRecovery = async () => {
     clearFeedback();
-    setBusy(true);
+    setBusyAction('recovery');
     try {
       await verifyPasswordRecoveryCode(normalizedEmail, otp.trim());
       changeMode('set_new_password');
     } catch (reason) {
-      reportError(reason, 'Recovery code verification failed. Request a new code.');
+      failOtp(reason, 'Recovery code verification failed. Request a new code.');
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
   const heading = existingEmail ? 'Account already exists' : registering ? 'Create New Account' : mode === 'login' ? 'Sign In To MINARTH'
     : mode === 'set_new_password' ? 'Set New Password' : 'Reset Password';
   const inputClass = 'w-full px-3 py-2 bg-surface-2 border border-line rounded-xl text-xs text-content-1 focus:outline-none focus:border-violet-500';
   const actionClass = 'rounded-xl bg-violet-600 hover:bg-violet-500 px-3 py-2 text-xs font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed';
+  const rise = (index: number) => cssVars({ '--i': index });
 
   return (
-    <div className="identity-glass identity-login fixed inset-0 z-modal flex items-center justify-center p-4 bg-black/80 backdrop-blur-md font-mono">
-      <div className="fixed inset-0" onClick={canClose && !busy ? onClose : undefined} />
+    <div className="identity-glass identity-login auth-stage fixed inset-0 z-modal font-mono" data-layout={layout}
+      data-state={closing ? 'closing' : 'open'} data-entered={entered || undefined} data-solo={solo || undefined} inert={closing}>
+      <div className="auth-scrim" onClick={canClose && !busy && !closing ? onClose : undefined} />
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="auth-heading" tabIndex={-1}
-        className="identity-glass-panel relative z-10 w-full max-w-md rounded-3xl p-6 text-content-1 space-y-5 my-auto animate-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between pb-3 border-b border-line">
-          <div className="flex items-center gap-2.5">
-            <BrandMark />
-            <div>
-              <h3 id="auth-heading" className="text-xs font-bold uppercase tracking-wider">{heading}</h3>
-              <p className="text-[10px] text-content-2">
-                {existingEmail ? 'Continue with your existing account' : registering ? 'Verify email first, then set a password' : mode === 'login' ? 'Enter your credentials'
-                  : mode === 'set_new_password' ? 'Choose and confirm a strong password' : nativeRecovery ? 'We will email you a recovery code' : 'We will email you a reset link'}
-              </p>
-            </div>
-          </div>
-          {canClose && <button type="button" disabled={busy} onClick={onClose} aria-label="Close sign-in"><X className="w-4 h-4" /></button>}
-        </div>
-        {!configured && <p role="alert" className="text-xs text-amber-400">Cloud backend is not configured for this build. Sign-in is unavailable.</p>}
-        {existingEmail ? (
-          <div className="space-y-4">
-            <p role="status" className="text-sm leading-relaxed text-content-2">
-              <strong className="break-all text-content-1">{existingEmail}</strong> is already registered.
-              No verification code was sent. Sign in to continue, or use Forgot Password if you need to reset your password.
-            </p>
-            <button type="button" autoFocus onClick={() => changeMode('login')} className={`${actionClass} w-full py-3`}>Go to sign in</button>
-            <button type="button" onClick={() => { setExistingEmail(''); changeEmail(''); }} className="w-full rounded-xl border border-line px-3 py-2.5 text-xs text-content-2">Use a different email</button>
-          </div>
-        ) : (
-        <>
-        {error && <p role="alert" className="rounded-xl border border-red-500/40 bg-red-950/30 p-3 text-xs text-red-400">{error}</p>}
-        {success && <p role="status" className="flex gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-3 text-xs text-emerald-400"><CheckCircle2 className="w-4 h-4 shrink-0" />{success}</p>}
-        <form key={mode} onSubmit={submit} className="space-y-3.5" autoComplete={registering ? 'off' : 'on'}>
-          {registering && (
-            <label className="block text-[10px] text-content-2 uppercase">Full name
-              <input name="name" autoComplete="name" value={name} onChange={event => setName(event.target.value)} placeholder="John Doe" disabled={busy} className={`${inputClass} mt-1`} />
-            </label>
-          )}
-          {mode !== 'set_new_password' && (
-            <div>
-              <label htmlFor="auth-email" className="flex items-center gap-1 text-[10px] text-content-2 uppercase mb-1"><Mail className="w-3 h-3" />{mode === 'forgot_password' ? 'Registered email address' : 'Email address'}</label>
-              <div className="flex gap-2">
-                <input id="auth-email" name="email" type="email" value={email} onChange={event => changeEmail(event.target.value)}
-                  autoComplete={registering ? 'email' : 'username'} placeholder="user@example.com" required disabled={busy} className={`${inputClass} min-w-0 flex-1`} />
-                {registering && <button type="button" onClick={sendCode} disabled={busy || emailVerified || cooldown > 0 || !configured} className={actionClass}>
-                  {emailVerified ? 'Verified' : cooldown > 0 ? `Wait ${cooldown}s` : codeSent ? 'Resend code' : 'Verify'}
-                </button>}
-              </div>
-              {registering && codeSent && !emailVerified && (
-                <div className="mt-3 space-y-2">
-                  <label htmlFor="auth-otp" className="block text-[10px] text-content-2 uppercase">Email verification code</label>
-                  <div className="flex gap-2">
-                    <input id="auth-otp" name="otp" value={otp} onChange={event => setOtp(event.target.value)} inputMode="numeric"
-                      autoComplete="one-time-code" pattern="[0-9]{6,10}" minLength={6} maxLength={10} disabled={busy}
-                      className={`${inputClass} min-w-0 flex-1 tracking-widest`} />
-                    <button type="button" onClick={verifyCode} disabled={busy || !/^\d{6,10}$/.test(otp)} className={actionClass}>Verify code</button>
+        className="identity-glass-panel auth-panel text-content-1">
+        <span className="auth-progress" data-on={busy} aria-hidden="true" />
+        <div className="auth-scroll">
+          <div className="auth-body space-y-5">
+            <div className="auth-rise" style={rise(0)}>
+              <div className="flex items-center justify-between pb-3 border-b border-line">
+                <div className="flex items-center gap-2.5">
+                  <BrandMark />
+                  <div>
+                    <h3 id="auth-heading" key={heading} className="auth-swap text-xs font-bold uppercase tracking-wider">{heading}</h3>
+                    <p className="text-[10px] text-content-2">
+                      {existingEmail ? 'Continue with your existing account' : registering ? 'Verify email first, then set a password' : mode === 'login' ? 'Enter your credentials'
+                        : mode === 'set_new_password' ? 'Choose and confirm a strong password' : nativeRecovery ? 'We will email you a recovery code' : 'We will email you a reset link'}
+                    </p>
                   </div>
                 </div>
-              )}
-              {emailVerified && <p role="status" className="mt-2 text-xs text-emerald-500">Email verified</p>}
-            </div>
-          )}
-          {mode !== 'forgot_password' && (
-            <PasswordField key={`${mode}-password`} label={mode === 'set_new_password' ? 'New password' : 'Password'}
-              value={password} onChange={setPassword} autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              showRequirements={registering ? password.length > 0 : mode === 'set_new_password'} />
-          )}
-          {nativeRecovery && codeSent && (
-            <div className="space-y-2">
-              <label htmlFor="recovery-otp" className="block text-[10px] text-content-2 uppercase">Password recovery code</label>
-              <div className="flex gap-2">
-                <input id="recovery-otp" name="recovery-otp" value={otp} onChange={event => setOtp(event.target.value)}
-                  inputMode="numeric" autoComplete="one-time-code" maxLength={10} disabled={busy}
-                  className={`${inputClass} min-w-0 flex-1 tracking-widest`} />
-                <button type="button" disabled={busy || !/^\d{6,10}$/.test(otp)} onClick={verifyRecovery} className={actionClass}>Verify recovery code</button>
+                {canClose && <button type="button" disabled={busy} onClick={onClose} aria-label="Close account form"
+                  className="auth-close grid h-11 w-11 shrink-0 place-items-center rounded-full"><X className="w-4 h-4" /></button>}
               </div>
             </div>
-          )}
-          {(registering || mode === 'set_new_password') && (
-            <PasswordField key={`${mode}-confirm`} label="Confirm password" value={confirmPassword} onChange={setConfirmPassword}
-              autoComplete="new-password" matches={passwordsMatch} />
-          )}
-          {mode === 'login' && <button type="button" disabled={busy} onClick={() => changeMode('forgot_password')} className="text-xs text-violet-300">Forgot Password?</button>}
-          <button type="submit" disabled={busy || !configured || (nativeRecovery && cooldown > 0) || ((registering || mode === 'set_new_password') && (!strong || !passwordsMatch || (registering && !emailVerified)))}
-            className={`${actionClass} w-full py-3 uppercase`}>
-            {busy ? 'Please wait...' : registering ? 'Create account' : mode === 'login' ? 'Sign in' : mode === 'set_new_password' ? 'Update password' : nativeRecovery ? cooldown > 0 ? `Resend in ${cooldown}s` : 'Send recovery code' : 'Send reset link'}
-          </button>
-        </form>
-        {mode !== 'set_new_password' && (
-          <div className="text-center pt-2 border-t border-line text-[10px] text-content-2">
-            {mode === 'login' ? "Don't have an account? " : registering ? 'Already have an account? ' : 'Remembered your password? '}
-            <button type="button" disabled={busy} onClick={() => changeMode(mode === 'login' ? 'register' : 'login')} className="font-bold text-violet-300">
-              {mode === 'login' ? 'Register Now' : 'Back to Sign In'}
-            </button>
+            {!configured && <p role="alert" className="text-xs text-amber-400">Cloud backend is not configured for this build. Sign-in is unavailable.</p>}
+            {existingEmail ? (
+              <div className="auth-rise space-y-4" style={rise(1)}>
+                <p role="status" className="text-sm leading-relaxed text-content-2">
+                  <strong className="break-all text-content-1">{existingEmail}</strong> is already registered.
+                  No verification code was sent. Sign in to continue, or use Forgot Password if you need to reset your password.
+                </p>
+                <button type="button" autoFocus onClick={() => changeMode('login')} className={`${actionClass} auth-action w-full py-3`}>Go to sign in</button>
+                <button type="button" onClick={() => { setExistingEmail(''); changeEmail(''); }} className="w-full rounded-xl border border-line px-3 py-2.5 text-xs text-content-2">Use a different email</button>
+              </div>
+            ) : (
+            <>
+            <Collapse open={Boolean(error)}>
+              <p role="alert" key={errorSeq} className="auth-banner auth-banner-error rounded-xl border border-red-500/40 bg-red-950/30 p-3 text-xs text-red-400">{error}</p>
+            </Collapse>
+            <Collapse open={Boolean(success)}>
+              <p role="status" className="auth-banner flex gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-3 text-xs text-emerald-400"><CheckCircle2 className="auth-pop w-4 h-4 shrink-0" />{success}</p>
+            </Collapse>
+            <form key={mode} data-direction={direction} onSubmit={submit} className="space-y-3.5" autoComplete={registering ? 'off' : 'on'}>
+              {registering && (
+                <label style={rise(1)} className="auth-rise block text-[10px] text-content-2 uppercase">Full name
+                  <input name="name" autoComplete="name" value={name} onChange={event => setName(event.target.value)} placeholder="John Doe" disabled={busy} className={`${inputClass} auth-input mt-1`} />
+                </label>
+              )}
+              {mode !== 'set_new_password' && (
+                <div className="auth-rise" style={rise(2)}>
+                  <label htmlFor="auth-email" className="flex items-center gap-1 text-[10px] text-content-2 uppercase mb-1"><Mail className="w-3 h-3" />{mode === 'forgot_password' ? 'Registered email address' : 'Email address'}</label>
+                  <div className="flex gap-2">
+                    <input id="auth-email" name="email" type="email" value={email} onChange={event => changeEmail(event.target.value)}
+                      autoComplete={registering ? 'email' : 'username'} placeholder="user@example.com" required disabled={busy} className={`${inputClass} auth-input min-w-0 flex-1`} />
+                    {registering && <button type="button" onClick={sendCode} disabled={busy || emailVerified || cooldown > 0 || !configured}
+                      className={`${actionClass} auth-action ${cooldown > 0 && !emailVerified ? 'auth-cooldown' : ''}`}
+                      style={cooldown > 0 ? cssVars({ '--cool': Math.min(1, cooldown / 60) }) : undefined}>
+                      {busyAction === 'send' && <Spinner />}
+                      {emailVerified ? 'Verified' : cooldown > 0 ? `Wait ${cooldown}s` : codeSent ? 'Resend code' : 'Verify'}
+                    </button>}
+                  </div>
+                  <Collapse open={registering && codeSent && (!emailVerified || celebrating)}>
+                    <div className="mt-3">
+                      <OtpEntry id="auth-otp" name="otp" label="Email verification code" value={otp} onChange={changeOtp} state={otpState}
+                        shake={otpShake} readOnly={busy || celebrating} strict buttonLabel="Verify code" onVerify={verifyCode}
+                        buttonDisabled={busy || celebrating || !otpReady} inputClass={inputClass} actionClass={actionClass} />
+                    </div>
+                  </Collapse>
+                  {emailVerified && <p role="status" className="auth-verified mt-2 flex items-center gap-1.5 text-xs text-emerald-500"><CheckCircle2 className="auth-pop h-3.5 w-3.5" />Email verified</p>}
+                </div>
+              )}
+              {mode !== 'forgot_password' && (
+                <div className="auth-rise" style={rise(3)}>
+                  <PasswordField key={`${mode}-password`} label={mode === 'set_new_password' ? 'New password' : 'Password'}
+                    value={password} onChange={setPassword} autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    showRequirements={registering ? password.length > 0 : mode === 'set_new_password'} />
+                </div>
+              )}
+              <Collapse open={nativeRecovery && codeSent}>
+                <div className="pb-3.5">
+                  <OtpEntry id="recovery-otp" name="recovery-otp" label="Password recovery code" value={otp} onChange={changeOtp} state={otpState}
+                    shake={otpShake} readOnly={busy} buttonLabel="Verify recovery code" onVerify={verifyRecovery}
+                    buttonDisabled={busy || !otpReady} inputClass={inputClass} actionClass={actionClass} />
+                </div>
+              </Collapse>
+              {(registering || mode === 'set_new_password') && (
+                <div className="auth-rise" style={rise(4)}>
+                  <PasswordField key={`${mode}-confirm`} label="Confirm password" value={confirmPassword} onChange={setConfirmPassword}
+                    autoComplete="new-password" matches={passwordsMatch} />
+                </div>
+              )}
+              {mode === 'login' && <button type="button" style={rise(4)} disabled={busy} onClick={() => changeMode('forgot_password')} className="auth-rise auth-link text-xs text-violet-300">Forgot Password?</button>}
+              <button type="submit" style={rise(5)} aria-busy={busyAction === 'submit' || undefined}
+                disabled={busy || !configured || (nativeRecovery && cooldown > 0) || ((registering || mode === 'set_new_password') && (!strong || !passwordsMatch || (registering && !emailVerified)))}
+                className={`${actionClass} auth-action auth-submit auth-rise w-full py-3 uppercase`}>
+                {busyAction === 'submit' && <Spinner />}
+                {busyAction === 'submit' ? 'Please wait...' : registering ? 'Create account' : mode === 'login' ? 'Sign in' : mode === 'set_new_password' ? 'Update password' : nativeRecovery ? cooldown > 0 ? `Resend in ${cooldown}s` : 'Send recovery code' : 'Send reset link'}
+              </button>
+            </form>
+            {mode !== 'set_new_password' && (
+              <div className="auth-rise text-center pt-2 border-t border-line text-[10px] text-content-2" style={rise(6)}>
+                {mode === 'login' ? "Don't have an account? " : registering ? 'Already have an account? ' : 'Remembered your password? '}
+                <button type="button" disabled={busy} onClick={() => changeMode(mode === 'login' ? 'register' : 'login')} className="auth-link font-bold text-violet-300">
+                  {mode === 'login' ? 'Register Now' : 'Back to Sign In'}
+                </button>
+              </div>
+            )}
+            </>
+            )}
           </div>
-        )}
-        </>
-        )}
+        </div>
       </div>
     </div>
   );
