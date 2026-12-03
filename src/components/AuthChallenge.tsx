@@ -66,6 +66,6 @@ function ChallengeFrame({ challenge, url }: { key?: string; challenge: Challenge
 
 export function AuthChallenge({ challenge }: { challenge: Challenge }) {
   const url = challengePage();
-  if (!url || !siteKey) return <p role="alert" className="text-xs text-amber-400">Security check unavailable. Password sign-in and email requests are disabled in this build.</p>;
+  if (!url || !siteKey) return <p role="alert" className="text-xs text-amber-400">Security check unavailable. Password sign-in and email requests are disabled in this build.{config?.DEV && ' Set VITE_TURNSTILE_SITE_KEY and VITE_AUTH_CHALLENGE_URL in .env.local, then restart the dev server.'}</p>;
   return <ChallengeFrame key={challenge.key} challenge={challenge} url={url} />;
 }

@@ -1,9 +1,11 @@
 [build]
-  command = "npm run build"
+  # Fail the deploy instead of publishing a build with password sign-in disabled.
+  command = "node scripts/check-auth-challenge.mjs && npm run build"
   publish = "dist"
 
 [build.environment]
   NODE_VERSION = "20"
+  VITE_PUBLIC_APP_URL = "https://minarth.in/"
 
 [functions]
   directory = "netlify/functions"

@@ -117,7 +117,11 @@ behavior.
   setup. Never reintroduce a public email lookup. Password grants (including
   Settings reauth), signup and recovery pass a fresh Turnstile proof from
   `AuthChallenge.tsx`/the separate `auth-challenge/` origin. Do not load provider
-  scripts on the app origin or bypass CAPTCHA on native. Follow README Auth abuse
+  scripts on the app origin or bypass CAPTCHA on native. Each web origin needs
+  its own build-time `VITE_TURNSTILE_SITE_KEY`/`VITE_AUTH_CHALLENGE_URL` and a
+  `frame-ancestors` entry in `auth-challenge/_headers` (Pages, minarth.in,
+  Android, `http://localhost:3000`; Vercel is intentionally excluded), plus a
+  worker redeploy. Netlify runs `check-auth-challenge.mjs` before building. Follow README Auth abuse
   protection deployment gates; test offline with `authFlow.test.ts` and
   `authSecurity.test.ts`. Hosted behavior and device delivery are separate checks.
 - `VITE_GOOGLE_WEB_CLIENT_ID` enables Google in both public auth forms.

@@ -343,6 +343,10 @@ is automatically kept private from every other user via RLS.
    (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), or set them as build
    secrets/environment variables in Netlify / GitHub Actions. These are baked
    in at build time — there is no Settings UI for end users to change them.
+   Password sign-in and email requests also need the public
+   `VITE_TURNSTILE_SITE_KEY` and `VITE_AUTH_CHALLENGE_URL` (Google sign-in:
+   `VITE_GOOGLE_WEB_CLIENT_ID`) in **every** build environment. For local
+   development, put them in `.env.local` and restart `npm run dev`.
 5. In **Authentication → URL Configuration**, set the Site URL and allow the
    exact deployed HTTPS web recovery URL (including the Pages subpath/trailing
    slash). Use that same URL for `AUTH_WEB_REDIRECT_URL`. No localhost redirects
@@ -558,7 +562,11 @@ until all steps are ready; do not roll back by disabling the hook or CAPTCHA.
    origin**, not on the app's origin. Allow framing with an HTTP response header
    `Content-Security-Policy: frame-ancestors https://your-app.example https://localhost`
    (use your actual web origin and the Capacitor Android origin); don't send
-   `X-Frame-Options: DENY/SAMEORIGIN`. If the app sets a CSP, permit the challenge
+   `X-Frame-Options: DENY/SAMEORIGIN`. `auth-challenge/_headers` lists every
+   permitted app origin: GitHub Pages, `https://minarth.in`, Android and the
+   local dev server `http://localhost:3000`. Any other origin (e.g. a Vercel
+   deployment) keeps sign-in disabled. To add an origin, edit that file and
+   redeploy the challenge worker. If the app sets a CSP, permit the challenge
    origin in `frame-src`. Keep Android System WebView current; no remote script
    is installed on the app's origin and no native bridge allowlist change is needed.
 5. Create a **managed Turnstile** widget restricted to the challenge hostname.
@@ -643,9 +651,12 @@ the Turnstile host is needed for Google. Keep existing quota, MFA and RLS setup.
 3. In that Supabase provider, enable **Google**, enter the **Web client ID**
    and **Web client secret**, leave **Skip nonce checks** and **Allow users
    without an email** off, and save. Under **Authentication → URL Configuration
-   → Redirect URLs**, add exactly `https://sagar856.github.io/TMF-app/google-auth.html`.
+   → Redirect URLs**, add exactly `https://sagar856.github.io/TMF-app/google-auth.html`
+   and `https://minarth.in/google-auth.html`. Each web origin returns to its
+   own callback; an unlisted one falls back to the Site URL and fails.
    This is the **Supabase → app** return URL, not Google's redirect URI. Use
-   exact separate localhost URLs for a staging project. Keep email confirmations
+   exact separate localhost URLs (`http://localhost:3000/google-auth.html`) for
+   a staging project. Keep email confirmations
    enabled; don't enable anonymous sign-in or manual identity linking for this.
 4. For Android, create **Android** OAuth clients in the **same Google project**:
    package `com.trackmoneyflow.app`, one client per signing certificate **SHA-1**.
@@ -784,8 +795,15 @@ new signed APK or Play release.
 
 ### Netlify
 Connect the repo in the Netlify dashboard — `netlify.toml` already configures
-the build command (`npm run build`) and publish directory (`dist`). No extra
-setup needed.
+the build command and publish directory (`dist`) and sets
+`VITE_PUBLIC_APP_URL` to `https://minarth.in/`. Netlify does **not** receive
+GitHub Actions variables: under **Site configuration → Environment
+variables**, add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
+`VITE_TURNSTILE_SITE_KEY`, `VITE_AUTH_CHALLENGE_URL` and
+`VITE_GOOGLE_WEB_CLIENT_ID` with the same values as GitHub. The build runs
+`scripts/check-auth-challenge.mjs` first and fails instead of publishing a
+site with sign-in disabled. After changing variables, use **Deploys →
+Trigger deploy → Clear cache and deploy site**.
 
 ### GitHub Pages
 `.github/workflows/build-apk.yml` builds the native APK and matching website on
