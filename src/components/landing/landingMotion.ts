@@ -8,6 +8,20 @@ export const cssVars = (vars: Record<string, string | number>) => vars as CSSPro
 
 const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
+/** Perspective used when the page swings aside for the side account form. */
+export const SIDE_DEPTH_PX = 1600;
+
+/**
+ * Scale that keeps the whole page width left of the side form after it is inset by 1rem and swung back by `tilt`
+ * degrees around its left edge. The panel width mirrors `.auth-stage[data-layout='side'] .auth-panel`.
+ */
+export function sideFit(width: number, rem: number, tilt: number): number {
+  const panel = Math.min(Math.max(22 * rem, .43 * width), 30 * rem);
+  const room = Math.max(width - panel - 3 * rem, .25 * width);
+  const angle = tilt * Math.PI / 180;
+  return Math.min(1, room * SIDE_DEPTH_PX / (width * (SIDE_DEPTH_PX * Math.cos(angle) - room * Math.sin(angle))));
+}
+
 /**
  * Feeds smoothed pointer, device-tilt and scroll values to CSS as custom properties
  * (`--vx`, `--vy` in -1..1, `--hp` hero scroll 0..1, `--pp` page scroll 0..1).

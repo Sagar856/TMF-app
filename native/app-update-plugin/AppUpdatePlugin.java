@@ -12,10 +12,7 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
-import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.getcapacitor.annotation.Permission;
-import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -27,9 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.net.ssl.HttpsURLConnection;
 
-@CapacitorPlugin(name = "AppUpdate", permissions = {
-    @Permission(alias = "notifications", strings = { android.Manifest.permission.POST_NOTIFICATIONS })
-})
+@CapacitorPlugin(name = "AppUpdate")
 public class AppUpdatePlugin extends Plugin {
     private static final String APK_URL = "https://sagar856.github.io/TMF-app/downloads/TMF-app.apk";
     private static final long MAX_SIZE = 150L * 1024 * 1024;
@@ -51,38 +46,14 @@ public class AppUpdatePlugin extends Plugin {
     @PluginMethod
     public void startAutomaticChecks(PluginCall call) {
         try {
-            if (!supported()) {
-                AppUpdateWorker.schedule(getContext());
-                JSObject result = new JSObject();
-                result.put("notificationsEnabled", false);
-                call.resolve(result);
-                return;
-            }
-            android.content.SharedPreferences preferences = getContext().getSharedPreferences("minarth_app_updates", 0);
-            if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED
-                && !preferences.getBoolean("permissionAsked", false)) {
-                if (!preferences.edit().putBoolean("permissionAsked", true).commit()) {
-                    throw new IllegalStateException("Could not save notification permission preference.");
-                }
-                requestPermissionForAlias("notifications", call, "notificationPermissionResult");
-                return;
-            }
-            notificationPermissionResult(call);
-        } catch (PackageManager.NameNotFoundException | IllegalStateException error) {
-            call.reject("Could not enable automatic update checks.", error);
-        }
-    }
-
-    @PermissionCallback
-    private void notificationPermissionResult(PluginCall call) {
-        try {
-            AppUpdateWorker.schedule(getContext());
+            AppUpdateWorker.configure(getContext(), Boolean.TRUE.equals(call.getBoolean("enabled")));
             JSObject result = new JSObject();
             result.put("notificationsEnabled", androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled()
-                && (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED));
+                && (Build.VERSION.SDK_INT < 33 || androidx.core.content.ContextCompat.checkSelfPermission(getContext(),
+                    android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED));
             call.resolve(result);
         } catch (PackageManager.NameNotFoundException | IllegalStateException error) {
-            call.reject("Could not schedule automatic update checks.", error);
+            call.reject("Could not configure automatic update checks.", error);
         }
     }
 

@@ -41,6 +41,8 @@ test('desktop navigation exposes the primary landmark and selected page', () => 
   assert.match(markup, />MINARTH<\/h1>/);
   assert.match(markup, /src="\.\/icons\/minarth.svg"[^>]*alt=""/);
   assert.match(markup, /id="sidebar-btn-transactions"[^>]*aria-current="page"/);
+  assert.equal(markup.match(/sidebar-nav-pill/g)?.length, 1);
+  assert.match(markup, /id="sidebar-btn-transactions"[^>]*>(?:(?!<\/button>)[\s\S])*sidebar-nav-pill/);
   assert.match(markup, /id="sidebar-btn-dashboard"/);
   assert.doesNotMatch(markup, /Test Auto-Interceptor|sidebar-btn-customisations|Backend Sync/);
 });

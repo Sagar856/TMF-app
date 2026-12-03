@@ -33,7 +33,7 @@ test('APK checks compare build numbers, skip store-managed installs and surface 
   const originalFetch = globalThis.fetch;
   let installed = { appId: 'com.trackmoneyflow.app', versionName: '1.0.4', versionCode: 100101, supported: true };
   let fetches = 0;
-  let backgroundChecks = 0;
+  const backgroundChecks: boolean[] = [];
   const bundle = buildSync({
     entryPoints: [fileURLToPath(new URL('../services/appUpdates.ts', import.meta.url))],
     bundle: true, platform: 'node', format: 'cjs', packages: 'external', write: false,
@@ -46,15 +46,16 @@ test('APK checks compare build numbers, skip store-managed installs and surface 
     require: (name: string) => name === '@capacitor/core'
       ? { Capacitor: { getPlatform: () => 'android' }, registerPlugin: () => ({
         getInfo: async () => installed,
-        startAutomaticChecks: async () => { backgroundChecks++; return { notificationsEnabled: true }; },
+        startAutomaticChecks: async ({ enabled }: { enabled: boolean }) => { backgroundChecks.push(enabled); return { notificationsEnabled: true }; },
       }) }
       : require(name),
   });
-  const { checkForApkUpdate, startAutomaticUpdateChecks } = module.exports;
+  const { checkForApkUpdate, configureAutomaticUpdateChecks } = module.exports;
   assert.ok(checkForApkUpdate);
-  assert.ok(startAutomaticUpdateChecks);
-  await startAutomaticUpdateChecks();
-  assert.equal(backgroundChecks, 1);
+  assert.ok(configureAutomaticUpdateChecks);
+  await configureAutomaticUpdateChecks(false);
+  await configureAutomaticUpdateChecks(true);
+  assert.deepEqual(backgroundChecks, [false, true]);
   globalThis.fetch = async () => { fetches++; return new Response(JSON.stringify(metadata), { status: 200 }); };
   context.after(() => { globalThis.fetch = originalFetch; });
   assert.equal((await checkForApkUpdate()).update?.versionCode, 100201);
@@ -63,8 +64,8 @@ test('APK checks compare build numbers, skip store-managed installs and surface 
   installed = { ...installed, versionCode: 100301 };
   assert.equal((await checkForApkUpdate()).update, null);
   installed = { ...installed, supported: false };
-  await startAutomaticUpdateChecks();
-  assert.equal(backgroundChecks, 1);
+  await configureAutomaticUpdateChecks(false);
+  assert.deepEqual(backgroundChecks, [false, true, false], 'disabling always reaches native, including store-managed installs');
   const before = fetches;
   assert.equal((await checkForApkUpdate()).update, null);
   assert.equal(fetches, before);

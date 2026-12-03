@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   LucideIcon
 } from 'lucide-react';
+import { NAV_PILL_SPRING, navIconMotion } from './navMotion';
 
 export interface NavItemConfig {
   id: string;
@@ -77,10 +78,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               aria-label={item.badgeCount
                 ? `${item.label}, ${item.badgeCount} ${item.id === 'loans' ? 'pending EMI confirmations' : 'pending notifications'}`
                 : item.label}
-              className={`relative flex-1 flex flex-col items-center justify-center min-h-11 py-1 sm:py-1.5 px-1 rounded-full transition-all duration-200 cursor-pointer min-w-0 group ${
+              className={`relative flex-1 flex flex-col items-center justify-center min-h-11 py-1 sm:py-1.5 px-1 rounded-full transition-all duration-200 cursor-pointer min-w-0 group active:scale-95 ${
                 isActive
                   ? 'text-content-1 font-bold'
-                  : 'text-content-3 hover:text-content-1 hover:bg-surface-2 active:scale-95'
+                  : 'text-content-3 hover:text-content-1 hover:bg-surface-2'
               }`}
             >
               {/* Active Tab Background Pill */}
@@ -88,17 +89,19 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 <motion.div
                   layoutId="activeBottomTabPill"
                   className="glass-nav-active absolute inset-0 rounded-full border"
-                  transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                  transition={NAV_PILL_SPRING}
                 />
               )}
 
               {/* Icon Container with Badge */}
               <div className="relative z-10 flex items-center justify-center">
-                <Icon
-                  className={`w-4 h-4 sm:w-4.5 sm:h-4.5 transition-transform duration-200 ${
-                    isActive ? 'scale-110 stroke-[2.2]' : 'group-hover:scale-105 stroke-[1.8]'
-                  }`}
-                />
+                <motion.span className="inline-flex" {...navIconMotion(isActive)}>
+                  <Icon
+                    className={`w-4 h-4 sm:w-4.5 sm:h-4.5 transition-transform duration-200 ${
+                      isActive ? 'stroke-[2.2]' : 'group-hover:-translate-y-px stroke-[1.8]'
+                    }`}
+                  />
+                </motion.span>
                 
                 {/* Notification / Alert Badge */}
                 {item.badgeCount && item.badgeCount > 0 ? (

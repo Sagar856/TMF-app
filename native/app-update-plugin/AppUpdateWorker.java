@@ -54,11 +54,23 @@ public final class AppUpdateWorker extends Worker {
             && !"com.android.vending".equals(manager.getInstallerPackageName(context.getPackageName()));
     }
 
-    static void schedule(Context context) throws PackageManager.NameNotFoundException {
+    static boolean enabled(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("enabled", false);
+    }
+
+    static synchronized void configure(Context context, boolean enabled) throws PackageManager.NameNotFoundException {
+        if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", enabled).commit()) {
+            throw new IllegalStateException("Could not save background update preference.");
+        }
+        schedule(context);
+    }
+
+    static synchronized void schedule(Context context) throws PackageManager.NameNotFoundException {
         WorkManager manager = WorkManager.getInstance(context);
-        if (!supported(context)) {
+        if (!enabled(context) || !supported(context)) {
             manager.cancelUniqueWork(PERIODIC);
             manager.cancelUniqueWork(IMMEDIATE);
+            NotificationManagerCompat.from(context).cancel(7241);
             return;
         }
         Constraints constraints = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
@@ -73,53 +85,19 @@ public final class AppUpdateWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
-        synchronized (AppUpdateWorker.class) {
-            return check();
-        }
+        return check();
     }
 
     private Result check() {
         Context context = getApplicationContext();
         try {
-            if (!supported(context)) return Result.success();
+            if (!enabled(context) || !supported(context)) return Result.success();
             JSONObject update = fetchMetadata();
-            long code = validatedVersion(update, context.getPackageName());
-            PackageInfo installed = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
-            long installedCode = Build.VERSION.SDK_INT >= 28 ? installed.getLongVersionCode() : installed.versionCode;
-            if (code <= installedCode) {
-                NotificationManagerCompat.from(context).cancel(7241);
-                return Result.success();
+            synchronized (AppUpdateWorker.class) {
+                // Disabling during a fetch must win over the eventual notification.
+                if (!enabled(context) || isStopped()) return Result.success();
+                return publishUpdate(context, update);
             }
-            if (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("notifiedVersion", 0) >= code) return Result.success();
-            if ((Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-                Log.w("MinarthUpdate", "Update available, but Android notifications are disabled. In-app checks remain available.");
-                return Result.success();
-            }
-            NotificationManager manager = ContextCompat.getSystemService(context, NotificationManager.class);
-            if (manager == null) throw new IllegalStateException("Android notification service is unavailable.");
-            if (Build.VERSION.SDK_INT >= 26) {
-                manager.createNotificationChannel(new NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_DEFAULT));
-                if (manager.getNotificationChannel(CHANNEL).getImportance() == NotificationManager.IMPORTANCE_NONE) {
-                    Log.w("MinarthUpdate", "Update notification channel is disabled.");
-                    return Result.success();
-                }
-            }
-            Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-            if (intent == null) throw new IllegalStateException("No app launch activity for the update notification.");
-            intent.setAction("minarth.update.available");
-            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            PendingIntent open = PendingIntent.getActivity(context, 7241, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            manager.notify(7241, new NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_stat_tmf).setContentTitle("MINARTH update available")
-                .setContentText("Version " + update.getString("versionName") + " is ready. Tap to review and install.")
-                .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true)
-                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build());
-            if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("notifiedVersion", code).commit()) {
-                throw new IllegalStateException("Could not save update notification history.");
-            }
-            return Result.success();
         } catch (IOException error) {
             Log.w("MinarthUpdate", "Background update download failed.", error);
             return getRunAttemptCount() < 3 ? Result.retry() : Result.failure();
@@ -127,6 +105,46 @@ public final class AppUpdateWorker extends Worker {
             Log.e("MinarthUpdate", "Background update check failed.", error);
             return Result.failure();
         }
+    }
+
+    private Result publishUpdate(Context context, JSONObject update) throws JSONException, PackageManager.NameNotFoundException {
+        long code = validatedVersion(update, context.getPackageName());
+        PackageInfo installed = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+        long installedCode = Build.VERSION.SDK_INT >= 28 ? installed.getLongVersionCode() : installed.versionCode;
+        if (code <= installedCode) {
+            NotificationManagerCompat.from(context).cancel(7241);
+            return Result.success();
+        }
+        if (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("notifiedVersion", 0) >= code) return Result.success();
+        if ((Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED) || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            Log.w("MinarthUpdate", "Update available, but Android notifications are disabled. In-app checks remain available.");
+            return Result.success();
+        }
+        NotificationManager manager = ContextCompat.getSystemService(context, NotificationManager.class);
+        if (manager == null) throw new IllegalStateException("Android notification service is unavailable.");
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(new NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_DEFAULT));
+            if (manager.getNotificationChannel(CHANNEL).getImportance() == NotificationManager.IMPORTANCE_NONE) {
+                Log.w("MinarthUpdate", "Update notification channel is disabled.");
+                return Result.success();
+            }
+        }
+        Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        if (intent == null) throw new IllegalStateException("No app launch activity for the update notification.");
+        intent.setAction("minarth.update.available");
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent open = PendingIntent.getActivity(context, 7241, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        manager.notify(7241, new NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_tmf).setContentTitle("MINARTH update available")
+            .setContentText("Version " + update.getString("versionName") + " is ready. Tap to review and install.")
+            .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build());
+        if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong("notifiedVersion", code).commit()) {
+            throw new IllegalStateException("Could not save update notification history.");
+        }
+        return Result.success();
     }
 
     static long validatedVersion(JSONObject update, String appId) throws JSONException {

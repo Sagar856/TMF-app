@@ -122,7 +122,7 @@ public final class InterceptedPaymentStore {
         java.util.Iterator<String> reviewIds = reviews.keys();
         while (reviewIds.hasNext()) ContextCompat.getSystemService(context, NotificationManager.class).cancel(reviewIds.next(), 3);
         if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("saved", "{}").putString("categoryReviews", "{}").commit()) {
+            .putString("saved", "{}").putString("categoryReviews", "{}").remove("captureIndex").commit()) {
             throw new IllegalStateException("Could not clear saved payment receipts");
         }
         for (int i = 0; i < records.length(); i++) {
@@ -188,15 +188,33 @@ public final class InterceptedPaymentStore {
         for (int i = 0; i < records.length(); i++) {
             if (id.equals(records.getJSONObject(i).getString("id"))) return null;
         }
+        android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String owner = prefs.getString("owner", "");
+        JSONObject previous = new JSONObject(prefs.getString("captureIndex", "{}"));
+        java.util.Map<String, Long> index = new java.util.HashMap<>();
+        java.util.Iterator<String> keys = previous.keys();
+        while (keys.hasNext()) {
+            String key = keys.next();
+            index.put(key, previous.getLong(key));
+        }
+        PaymentNotificationDetails details = new PaymentNotificationDetails(title, text, time, pkg);
+        if (details.money.isEmpty()) return null; // e.g. a truncated alert containing only the balance
+        String channel = TransactionEligibility.pairingChannel(pkg, title + " " + text);
+        boolean duplicate = PaymentCaptureIndex.observe(index, owner, id, channel, time, details);
+        android.content.SharedPreferences.Editor capture = prefs.edit().putString("captureIndex", new JSONObject(index).toString());
+        if (duplicate) {
+            if (!capture.commit()) throw new IllegalStateException("Could not retain duplicate capture receipt");
+            return null;
+        }
         JSONObject record = new JSONObject().put("id", id).put("packageName", pkg)
             .put("title", title).put("text", text).put("postedAt", time).put("action", "review")
-            .put("owner", context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("owner", ""));
+            .put("owner", owner);
         record.put("classification", classify(context, title + " " + text));
         Location location = captureLocation(context, time);
         if (location != null) record.put("location", new JSONObject()
             .put("lat", location.getLatitude()).put("lng", location.getLongitude()).put("capturedAt", location.getTime()));
         records.put(record);
-        save(context, records);
+        if (!capture.putString("queue", records.toString()).commit()) throw new IllegalStateException("Could not persist payment capture");
         show(context, record);
         try {
             AccountSuggestionStore.capture(context, record.getString("owner"),
@@ -326,7 +344,6 @@ public final class InterceptedPaymentStore {
             if ("ignore".equals(record.optString("action"))
                 || ("saving".equals(record.optString("action")) && !record.has("saveError"))) return;
             String input = category.trim();
-            if (input.isEmpty()) return;
             record.put("categoryOverride", input.substring(0, Math.min(input.length(), 100)));
             save(context, records);
             show(context, record);
@@ -473,7 +490,7 @@ public final class InterceptedPaymentStore {
         PendingIntent addIntent = PendingIntent.getBroadcast(context, 0, add, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Intent ignore = new Intent(context, PaymentActionReceiver.class).setAction("tmf.ignore." + id).putExtra("tmfPaymentId", id);
         PendingIntent ignoreIntent = PendingIntent.getBroadcast(context, 0, ignore, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PaymentNotificationDetails summary = new PaymentNotificationDetails(record.getString("title"), record.getString("text"), record.getLong("postedAt"));
+        PaymentNotificationDetails summary = new PaymentNotificationDetails(record.getString("title"), record.getString("text"), record.getLong("postedAt"), record.getString("packageName"));
         String description = record.optString("description", "");
         RemoteViews card = new RemoteViews(context.getPackageName(), R.layout.payment_notification);
         card.setTextViewText(R.id.payment_amount, summary.amount);
@@ -481,7 +498,7 @@ public final class InterceptedPaymentStore {
         if (classification == null) classification = classify(context, record.getString("title") + " " + record.getString("text"));
         String override = record.optString("categoryOverride", "");
         String category = override.isEmpty() ? classification.getString("categoryType") + " · " + classification.getString("category")
-            : override + " (review)";
+            : override + " (matched on Add)";
         card.setTextViewText(R.id.payment_details, summary.details + "\nDetected  " + category);
         card.setTextViewText(R.id.payment_description, failed ? "Not saved: " + record.getString("saveError")
             : saving ? "Saving transaction and syncing account balance..." : description.isEmpty() ? "Use Category and Description below." : description);

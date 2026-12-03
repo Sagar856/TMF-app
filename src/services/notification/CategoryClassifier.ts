@@ -20,15 +20,25 @@ interface RuleDefinition {
 const CATEGORY_RULES = categoryRules as RuleDefinition[];
 
 export function categoryKeywordMatches(text: string, type: 'credit' | 'debit'): CategoryMapping[] {
-  const normalized = ` ${normalizeText(text)} `;
+  const normalized = ` ${normalizeText(text.slice(0, 200))} `;
   const categoryType = type === 'credit' ? 'Income' : 'Expense';
-  return CATEGORY_RULES.filter(rule => rule.categoryType === categoryType).flatMap(rule => {
-    const keyword = rule.keywords.find(value => normalized.includes(` ${normalizeText(value)} `));
-    return keyword ? [{
-      category: rule.category, subcategory: rule.subcategory, categoryType: rule.categoryType,
-      confidence: 0.95, matchedKeyword: keyword,
-    }] : [];
-  });
+  const hits: { rule: RuleDefinition; keyword: string; start: number; end: number }[] = [];
+  for (const rule of CATEGORY_RULES) {
+    if (rule.categoryType !== categoryType) continue;
+    for (const keyword of rule.keywords) {
+      const phrase = ` ${normalizeText(keyword)} `;
+      for (let i = normalized.indexOf(phrase); i !== -1; i = normalized.indexOf(phrase, i + 1)) {
+        hits.push({ rule, keyword, start: i, end: i + phrase.length });
+      }
+    }
+  }
+  // "Food delivery" is one topic, not separate evidence for restaurants
+  // from "food". A second standalone keyword still counts as a conflict.
+  return hits.filter(hit => !hits.some(other => other.start <= hit.start && other.end >= hit.end
+    && (other.start < hit.start || other.end > hit.end))).map(({ rule, keyword }) => ({
+    category: rule.category, subcategory: rule.subcategory, categoryType: rule.categoryType,
+    confidence: 0.95, matchedKeyword: keyword,
+  }));
 }
 
 /**
@@ -128,7 +138,9 @@ export function suggestCategoryForTitle(
   type: 'credit' | 'debit' = 'debit'
 ): CategoryMapping | null {
   if (!title || title.trim().length < 2) return null;
-  if (new Set(categoryKeywordMatches(title, type).map(match => match.category)).size > 1) return null;
+  const matches = categoryKeywordMatches(title, type);
+  if (new Set(matches.map(match => match.category)).size > 1) return null;
+  if (matches.length) return { ...matches[0], suggestedTitle: title };
   const result = classifyMerchant(title, '', type);
   if (result && result.confidence && result.confidence >= 0.8) {
     return result;

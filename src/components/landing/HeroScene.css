@@ -113,10 +113,10 @@
   background: var(--lp-accent); box-shadow: 0 0 10px var(--lp-accent); opacity: .5;
 }
 .lp-shock { position: absolute; left: 50%; top: 47%; width: 34cqw; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; border: 2px solid var(--lp-accent); opacity: 0; pointer-events: none; }
-.lp-scene-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-inline: .5rem; margin-top: .2rem; color: var(--text-muted); font: .65rem var(--lp-mono); }
+.lp-scene-bar { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-inline: .5rem; margin-top: .2rem; color: var(--text-muted); font: .65rem var(--lp-mono); }
 .lp-scene-bar span { display: flex; align-items: center; gap: .5rem; }
 .lp-scene-bar span i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
-.lp-scene-note { margin: 0 .5rem; color: var(--text-muted); font: .6rem var(--lp-mono); opacity: .8; }
+.lp-scene-note { position: relative; z-index: 1; margin: 0 .5rem; color: var(--text-muted); font: .6rem var(--lp-mono); opacity: .8; }
 .lp-motion { display: grid; place-items: center; width: 44px; height: 44px; margin-block: -8px; border-radius: 50%; color: var(--lp-muted); }
 .lp-motion:hover { background: var(--lp-line); }
 

@@ -18,6 +18,7 @@ test('financial batches are atomic, revision checked, owner scoped and recoverab
         AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
       CREATE FUNCTION public.has_verified_email() RETURNS boolean LANGUAGE sql STABLE
         AS $$ SELECT auth.uid() IS NOT NULL $$;
+      CREATE FUNCTION public.mfa_satisfied() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT true $$;
       CREATE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql STABLE
         AS $$ SELECT auth.uid() = '${owner}'::uuid $$;
       CREATE TABLE public.admin_users (user_id uuid);

@@ -4,8 +4,10 @@ import { Check, Edit3, LogOut, Trash2, Upload, UserCircle2, Lock } from 'lucide-
 import { UserSettings } from '../../types/finance';
 import { validateProfilePhoto } from '../../utils/profilePhoto';
 import { isStrongPassword } from '../../utils/passwordPolicy';
-import { signInUser, updatePassword } from '../../services/supabaseClient';
+import { isTotpCode, sanitizeTotpInput } from '../../utils/twoStep';
+import { changeAccountPassword, getTwoStepStatus, TwoStepCodeRequiredError } from '../../services/supabaseClient';
 import { PasswordField } from '../PasswordField';
+import { AuthChallenge, useAuthChallenge } from '../AuthChallenge';
 import { SettingButton, SettingSection } from './SettingsPrimitives';
 import { ProfilePhotoEditor } from './ProfilePhotoEditor';
 
@@ -104,13 +106,23 @@ export function ProfileSettings({ settings, authUserEmail, onUpdateSettings, onS
 
 export function AccountPasswordSettings({ email }: { email: string }) {
   const [open, setOpen] = useState(false);
+  const challenge = useAuthChallenge(open ? 'password-change' : 'closed');
   useBackActivity(open, () => setOpen(false));
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    // A failed lookup is not fatal: the server still asks for the code if two-step is on.
+    getTwoStepStatus().then(status => { if (active) setNeedsCode(status.enabled); }, () => undefined);
+    return () => { active = false; };
+  }, [open]);
   return (
     <SettingSection id="settings-password" title="Change password" icon={Lock} description="Confirm your current password before choosing a new one.">
       <SettingButton aria-expanded={open} aria-controls="settings-password-form" onClick={() => setOpen(value => !value)}>Change password</SettingButton>
@@ -122,25 +134,34 @@ export function AccountPasswordSettings({ email }: { email: string }) {
         if (!current) { setError('Enter your current password.'); return; }
         if (!isStrongPassword(password)) { setError('Complete all password requirements.'); return; }
         if (password !== confirmation) { setError('New passwords do not match.'); return; }
+        if (needsCode && !isTotpCode(code)) { setError('Enter the 6-digit code from your authenticator app.'); return; }
         setBusy(true);
         try {
-          await signInUser(email, current);
-          await updatePassword(password);
+          await changeAccountPassword(email, current, password, challenge.take(), code);
           setCurrent('');
           setPassword('');
           setConfirmation('');
+          setCode('');
           setSuccess('Password updated. Sign in again with your new password.');
         } catch (reason) {
+          if (reason instanceof TwoStepCodeRequiredError) setNeedsCode(true);
           setError(reason instanceof Error ? reason.message : 'Could not change your password. Please try again.');
         } finally {
           setBusy(false);
         }
       }}>
         <fieldset disabled={busy} className="space-y-4">
+          <p className="text-xs text-content-2">Use your MINARTH password here, never your Google password. If you only use Google, you do not need a MINARTH password.</p>
           <PasswordField label="Current password" value={current} onChange={setCurrent} autoComplete="current-password" />
           <PasswordField label="New password" value={password} onChange={setPassword} autoComplete="new-password" showRequirements />
           <PasswordField label="Confirm new password" value={confirmation} onChange={setConfirmation} autoComplete="new-password" matches={Boolean(confirmation && password === confirmation)} />
-          <button type="submit" disabled={busy} className="min-h-11 rounded-xl bg-violet-600 px-4 text-xs font-semibold text-white disabled:opacity-50">{busy ? 'Updating...' : 'Update password'}</button>
+          {needsCode && <label htmlFor="settings-password-totp" className="block text-xs font-medium text-content-2">Authenticator code
+            <input id="settings-password-totp" value={code} onChange={event => setCode(sanitizeTotpInput(event.target.value))} inputMode="numeric"
+              autoComplete="one-time-code" pattern="[0-9]{6}" placeholder="123456"
+              className="mt-2 w-full rounded-xl border border-line bg-surface-2 px-3.5 py-3 text-sm tracking-[0.3em] text-content-1 focus:outline-none focus:border-violet-400" />
+          </label>}
+          <AuthChallenge challenge={challenge} />
+          <button type="submit" disabled={busy || !challenge.ready} className="min-h-11 rounded-xl bg-violet-600 px-4 text-xs font-semibold text-white disabled:opacity-50">{busy ? 'Updating...' : 'Update password'}</button>
         </fieldset>
         {error && <p role="alert" className="text-xs text-red-500">{error}</p>}
         {success && <p role="status" className="text-xs text-emerald-500">{success}</p>}

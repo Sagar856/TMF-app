@@ -28,6 +28,30 @@ cannot read the full mailbox or text omitted by Android's notification.
 Recognized bank statement or payment-due previews raise a separate statement
 alert instead of creating a payment. Statement-file import is not provided.
 
+Direct UPI capture is **curated**, not universal. Examples are Google Pay,
+PhonePe, Paytm, Amazon Pay (Indian shopping app; payment-specific previews,
+not retail orders), BHIM, CRED, MobiKwik, Navi and super.money. Unknown posting
+packages are ignored even if they mention UPI or register a `upi://pay` intent.
+Payments made with another app can still surface through a supported bank SMS.
+To extend direct support, verify the issuer's Android package, add its exact ID
+to `TransactionEligibility.java` and `transactionEligibility.ts`, and supply
+sanitized success/non-payment fixtures. Do not match package prefixes or trust
+the app name in notification text. For an SMS conversation, only its latest
+message is inspected. PNB's `Dt … to … thru UPI:….Bal INR …` format uses the
+transaction timestamp, not the balance or fraud-report phone number.
+
+Before creating a card or queue item, Android remembers exact deliveries and
+matching reference/amount/currency/direction receipts in a bounded private
+index. Without a shared reference, one UPI bank message can pair with one
+supported payment-app alert within 60 seconds when amount, currency, direction
+and normalized merchant agree. Conflicting references or account suffixes,
+multiple candidates, missing merchants and same-source repeats are not paired
+by this heuristic. Two unrelated opposite-source alerts with indistinguishable
+details cannot be told apart with certainty. JS checks references on replay
+and Add; it doesn't pair by merchant again or discard identical text alone.
+With a JDK on PATH, `node --import tsx --test src/utils/nativePaymentCapture.test.ts`
+also exercises the production Java filter, card summary and pairing logic.
+
 Accepted alerts are committed to private SharedPreferences independently of
 the Activity/WebView. `InterceptedPaymentStore` posts Android notifications with a lavender
 structured expanded card and separate Add, Category, Description and Ignore
@@ -40,8 +64,10 @@ notification. Category input is limited to 100 characters and description to
 uses the entered Description. Both use `notificationCategorization.ts` and the
 shared category rules against existing direction-valid categories/subcategories.
 Meal words (lunch/dinner/breakfast) and merchants such as Zomato/Swiggy resolve
-locally without model inference. Notification Add uses these same immediate rules
-whether MINA is enabled or not, so model startup does not delay saving.
+locally without model inference. Both foreground and background Add call
+`prepareNotificationAdd`: a clear reply or an accepted, valid suggested category
+is saved as the user's decision and isn't later replaced by merchant inference.
+Model startup does not delay saving.
 Category/subcategory name matching uses the user's current choices, not a
 fixed destination; Shopping can match Shopping & Tech or a Shopping subcategory.
 Conflicting topics/categories are not resolved by choosing the first match.

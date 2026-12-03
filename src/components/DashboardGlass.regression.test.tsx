@@ -9,6 +9,20 @@ import { SevenDaySpendingTrendChart } from './SevenDaySpendingTrendChart';
 import { CashflowTrendLineChart } from './CashflowTrendLineChart';
 import { DashboardView } from './DashboardView';
 import { readFileSync } from 'node:fs';
+import { INITIAL_CATEGORIES } from '../data/initialData';
+
+test('budget monitor starts empty and shows only the two summary metrics once a limit is set', () => {
+  const render = (categories: typeof INITIAL_CATEGORIES) => renderToStaticMarkup(
+    <BudgetThresholdMonitor transactions={[]} categories={categories} currencySymbol="$" />
+  );
+  const fresh = render(INITIAL_CATEGORIES);
+  assert.match(fresh, /Set your first budget/);
+  assert.doesNotMatch(fresh, /ALL BUDGETS SAFE|Overall Utilization/);
+  const configured = render(INITIAL_CATEGORIES.map(c => c.id === 'cat_food' ? { ...c, budgetLimit: 200 } : c));
+  assert.match(configured, /Month Spend/);
+  assert.match(configured, /Overall Utilization/);
+  assert.doesNotMatch(configured, /Set your first budget|Tracked Budget|Active Alerts/);
+});
 
 test('dashboard glass panels reflect expansion independently of scroll focus', () => {
   for (const isExpanded of [false, true]) {

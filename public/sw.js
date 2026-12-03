@@ -30,10 +30,20 @@ self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
 });
 
+self.addEventListener('notificationclick', (event) => {
+  if (!event.notification.tag.startsWith('minarth-daily-review-')) return;
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: 'window' }).then(windows => {
+    const app = windows.find(client => client.url.startsWith(self.registration.scope));
+    return app ? app.focus() : self.clients.openWindow(self.registration.scope);
+  }));
+});
+
 function isBypassed(url) {
   if (url.origin !== self.location.origin) return true; // Supabase, fonts, Yahoo…
   if (url.pathname.includes('/api/') || url.pathname.includes('/.netlify/')) return true;
   if (url.pathname.endsWith('/sw.js')) return true;
+  if (url.pathname.endsWith('/google-auth.html')) return true; // never cache a code or replace the app shell with the callback
   return false;
 }
 

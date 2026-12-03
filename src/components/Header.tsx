@@ -3,6 +3,7 @@ import { Bell, MapPin, Search, Sun, Moon, User } from 'lucide-react';
 import { motion } from 'motion/react';
 import { DownloadAppCard } from './DownloadAppCard';
 import { BrandMark } from './BrandMark';
+import { markThemeOrigin } from '../utils/themeTransition';
 
 interface HeaderProps {
   userName?: string;
@@ -83,16 +84,25 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Theme Toggle Button */}
         {onToggleTheme && (
           <button
-            onClick={onToggleTheme}
+            type="button"
+            onClick={(event) => { markThemeOrigin(event.currentTarget); onToggleTheme(); }}
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
             className="p-2 sm:p-2.5 bg-graphite hover:bg-surface-3 border border-nothing rounded-xl text-[#aaa] hover:text-white transition-all nav-lift flex items-center justify-center min-w-[38px] min-h-[38px] cursor-pointer"
             title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
           >
-            {theme === 'dark' ? (
-              <Sun className="w-4 h-4 text-amber-400" />
-            ) : (
-              <Moon className="w-4 h-4 text-indigo-500" />
-            )}
+            <motion.span
+              key={theme}
+              className="flex"
+              initial={{ rotate: theme === 'dark' ? -110 : 110, scale: 0.4, opacity: 0 }}
+              animate={{ rotate: 0, scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 16 }}
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4 text-indigo-500" />
+              )}
+            </motion.span>
           </button>
         )}
 

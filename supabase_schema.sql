@@ -19,8 +19,28 @@
 -- Enable UUID extension
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
+-- Opt-in two-step verification: once an account has a verified authenticator
+-- factor, its session must reach AAL2 before any financial data is reachable.
+-- Keep these function definitions identical to supabase_mfa.sql.
+CREATE OR REPLACE FUNCTION public.mfa_satisfied()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT coalesce(auth.jwt() ->> 'aal', '') = 'aal2'
+    OR NOT EXISTS (
+      SELECT 1 FROM auth.mfa_factors
+      WHERE user_id = auth.uid() AND status = 'verified'
+    );
+$$;
+REVOKE ALL ON FUNCTION public.mfa_satisfied() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.mfa_satisfied() TO authenticated;
+
 -- A JWT alone is not sufficient: the current account must still exist and
 -- have a confirmed email. Confirm email must also be enabled in Auth settings.
+-- Accounts with two-step verification also need an AAL2 session.
 CREATE OR REPLACE FUNCTION public.has_verified_email()
 RETURNS boolean
 LANGUAGE sql
@@ -31,36 +51,13 @@ AS $$
   SELECT EXISTS (
     SELECT 1 FROM auth.users
     WHERE id = auth.uid() AND email IS NOT NULL AND email_confirmed_at IS NOT NULL
-  );
+  ) AND public.mfa_satisfied();
 $$;
 REVOKE ALL ON FUNCTION public.has_verified_email() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.has_verified_email() TO authenticated;
 
--- Exact-email registration preflight. Intentionally reveals account existence,
--- but never exposes auth.users rows, IDs, metadata, or credentials.
-CREATE OR REPLACE FUNCTION public.registration_email_exists(candidate_email text)
-RETURNS boolean
-LANGUAGE plpgsql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-DECLARE
-  normalized_email text := pg_catalog.lower(pg_catalog.btrim(candidate_email));
-BEGIN
-  IF normalized_email IS NULL OR pg_catalog.length(normalized_email) > 254
-     OR normalized_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' THEN
-    RAISE EXCEPTION 'Invalid email address' USING ERRCODE = '22023';
-  END IF;
-  RETURN EXISTS (
-    SELECT 1 FROM auth.users
-    WHERE pg_catalog.lower(email) = normalized_email
-      AND deleted_at IS NULL
-  );
-END;
-$$;
-REVOKE ALL ON FUNCTION public.registration_email_exists(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.registration_email_exists(text) TO anon, authenticated;
+-- Registration never exposes an account-existence lookup (including on upgrades).
+DROP FUNCTION IF EXISTS public.registration_email_exists(text);
 
 -- Portable preferences and category rules. Device credentials never belong here.
 CREATE TABLE IF NOT EXISTS public.user_preferences (
@@ -88,6 +85,9 @@ DECLARE
 BEGIN
   IF caller IS NULL THEN
     RAISE EXCEPTION 'Authentication required';
+  END IF;
+  IF NOT public.mfa_satisfied() THEN
+    RAISE EXCEPTION 'Two-step verification required';
   END IF;
   DELETE FROM auth.users WHERE id = caller;
 END;

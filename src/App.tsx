@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { lazy, Suspense, useState, useEffect, useRef, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style as StatusBarStyle } from '@capacitor/status-bar';
@@ -19,13 +19,14 @@ import {
   PREFERENCES_CHANGED_EVENT,
 } from './utils/storage';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
-import { useReducedMotion } from './hooks/useReducedMotion';
+import { prefersReducedMotion, useReducedMotion } from './hooks/useReducedMotion';
+import { applyThemeClass, transitionTheme } from './utils/themeTransition';
 import { updateNotificationHistory, isNotificationHistory, type NotificationHistoryEntry } from './utils/notificationHistory';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { AppLaunchLoader } from './components/AppLaunchLoader';
 import { AppUpdatePrompt } from './components/AppUpdatePrompt';
-import { FirstLoginSetup } from './components/FirstLoginSetup';
+import { FirstLoginSetup, isOnboardingComplete } from './components/FirstLoginSetup';
 import { useResolvedTheme } from './hooks/useResolvedTheme';
 import { useActivityState } from './hooks/useActivityState';
 import { activityHistory, attachActivityHistory, resetActivityHistory } from './utils/activityHistory';
@@ -40,6 +41,8 @@ import { BottomNav } from './components/BottomNav';
 import { TopBarToast, ToastMessage } from './components/TopBarToast';
 import type { ConfirmDialogConfig } from './components/ConfirmationModal';
 import { BudgetAlertPayload, checkBudgetThresholds } from './services/budgetAlertService';
+import { configureDailyReviewReminder } from './services/dailyReviewReminder';
+import { clearGoogleCredentialState } from './services/googleAuth';
 
 import {
   Transaction,
@@ -101,6 +104,7 @@ import {
   fetchCloudTombstones,
   SyncResult,
 } from './services/supabaseClient';
+import { sessionNeedsTwoStep } from './utils/twoStep';
 import { checkIsAdmin, recordActivity } from './services/adminService';
 
 import { startNotificationListener, startAccountSuggestionListener, isAccountSuggestionAction, acknowledgeAccountSuggestion, configureNotificationInterceptor, resolveInterceptedPayment, acknowledgePaymentAction, acknowledgeSavedPayment, getSavedPayments, clearInterceptedPayments, persistInterceptedLocation, type InterceptedPayment, type AccountSuggestionAction } from './services/notificationListener';
@@ -115,7 +119,7 @@ import {
   type NotificationResolutionStatus,
   type NotificationSyncFlushResult,
 } from './services/notificationSync';
-import { adjustPaymentAccountBalance, applyNotificationCategoryOverride, applyNotificationEditOnce, applyTransactionToAccounts, createPaymentTransaction, hasUnmatchedPaymentAccount } from './utils/paymentTransaction';
+import { adjustPaymentAccountBalance, applyNotificationCategoryOverride, applyNotificationEditOnce, applyTransactionToAccounts, hasUnmatchedPaymentAccount } from './utils/paymentTransaction';
 import { NEW_CASH_ACCOUNT_OPTION, ensureCashAccount } from './utils/cashAccount';
 import { reconcileSavedPayments } from './utils/savedPaymentReconciliation';
 import { useMarketSnapshot } from './hooks/useMarketSnapshot';
@@ -124,7 +128,7 @@ import { loadStockDirectory } from './services/stockDirectoryService';
 import { revalueInvestments, type MutualFundNavEntry } from './utils/marketData';
 import { resetDuplicateMemory } from './services/notification/DuplicateDetector';
 import { newId } from './utils/ids';
-import { todayLocalISO, nowLocalTimeHHMM, toLocalISODate } from './utils/dates';
+import { todayLocalISO, nowLocalTimeHHMM } from './utils/dates';
 import { resolveAccountId } from './utils/accountResolver';
 import { inferTransactionKind, normalizeTransactions } from './utils/transactionKind';
 import { applyAccountSyncRevisions, applyTransactionSyncRevisions, pendingDeletionsToRestore } from './utils/transactionSync';
@@ -135,9 +139,9 @@ import { BackupRestoreData, isFinancialAccount, isTransaction } from './utils/ba
 import { parseCloudSettings, portableSettings } from './utils/cloudSettings';
 import { isSavingsGoalArray } from './utils/savingsGoals';
 import { formatMoney, getCurrencyLocale } from './utils/money';
-import { categorizeNotification } from './services/notificationCategorization';
+import { prepareNotificationAdd } from './services/notificationCategorization';
 import { notificationCategoryConfirmation } from './utils/notificationCategoryFeedback';
-import { clearCategoryJobs, enqueueCategoryJob, notificationCategoryReviewText } from './utils/notificationCategoryJobs';
+import { clearCategoryJobs, enqueueCategoryJob } from './utils/notificationCategoryJobs';
 import { acknowledgeCategoryReview } from './services/notificationListener';
 import { applyCategoryAction, type CategoryAction } from './utils/assistantCategoryActions';
 import { deleteMinaChats } from './utils/assistantChatHistory';
@@ -510,13 +514,17 @@ export default function App() {
   // their data private based on this session's real JWT.
   const [authUser, setAuthUser] = useState<{ id: string; name: string; email: string } | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
-  const [publicAuthMode, setPublicAuthMode] = useState<'login' | 'register' | null>(() =>
+  const [publicAuthMode, setPublicAuthMode] = useState<'login' | 'register' | 'mfa' | null>(() =>
     new URLSearchParams(window.location.search).has('delete-account') ? 'login' : null);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
   const passwordRecoveryRef = useRef(false);
   const isAuthenticated = Boolean(authUser);
   const [isAdmin, setIsAdmin] = useState(false);
   const authUserId = authUser?.id ?? null;
+  // In-app prompts and alerts wait until this device's first-login setup and walkthrough finish.
+  const [onboardedOwner, setOnboardedOwner] = useState<string | null>(null);
+  const onboardingComplete = Boolean(authUserId)
+    && (onboardedOwner === authUserId || isOnboardingComplete(authUserId as string));
   // Admin UI visibility only; every admin RPC re-checks authorization server-side.
   useEffect(() => {
     setIsAdmin(false);
@@ -802,16 +810,14 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Theme sync to HTML element
-  useEffect(() => {
-    const root = document.documentElement;
-    if (resolvedTheme === 'light') {
-      root.classList.add('light');
-      root.classList.remove('dark');
-    } else {
-      root.classList.add('dark');
-      root.classList.remove('light');
-    }
+  // Theme sync to HTML element; user-visible switches spread from the pressed control.
+  const appliedThemeRef = useRef<'light' | 'dark' | null>(null);
+  useLayoutEffect(() => {
+    const next = resolvedTheme === 'light' ? 'light' : 'dark';
+    const previous = appliedThemeRef.current;
+    appliedThemeRef.current = next;
+    if (previous === null || previous === next) applyThemeClass(document.documentElement, next);
+    else transitionTheme(document, next, prefersReducedMotion());
   }, [resolvedTheme]);
 
   useEffect(() => {
@@ -835,12 +841,14 @@ export default function App() {
   // Cloud sync only ever runs for a real, signed-in user against the shared
   // backend — there is no per-user Supabase URL/Key to "connect" anymore.
   const cloudReady = isCloudBackendConfigured() && isAuthenticated;
+  const promptsReady = onboardingComplete && isUnlocked && !isAppLoading && !authLoading
+    && (!cloudReady || cloudHydrated);
   const assistantCategorization = useAssistantCategorization({
     runtime: assistantModel.runtime,
     enabled: assistantModel.enabled,
     installed: assistantModel.installed,
     supported: assistantModel.supported,
-    canProcess: isUnlocked && !isAppLoading && !authLoading
+    canProcess: isUnlocked && !isAppLoading && !authLoading && onboardingComplete
       && Boolean(authUser?.id) && safeGetItem('tmf_cache_owner') === authUser?.id,
     owner: authUser?.id,
     financialEpoch,
@@ -861,12 +869,12 @@ export default function App() {
   });
 
   useEffect(() => {
-    if (!categoryReviewOpenRequest || !isUnlocked || isAppLoading || authLoading || (cloudReady && !cloudHydrated)) return;
+    if (!categoryReviewOpenRequest || !promptsReady) return;
     setOpenCategoryReview(true);
     setIsNotificationModalOpen(true);
     void acknowledgeCategoryReview(categoryReviewOpenRequest).then(() => setCategoryReviewOpenRequest(null))
       .catch(() => showToast('Could not acknowledge category review. It remains available in the notification bell.', 'error'));
-  }, [categoryReviewOpenRequest, isUnlocked, isAppLoading, authLoading, cloudReady, cloudHydrated]);
+  }, [categoryReviewOpenRequest, promptsReady]);
 
   useEffect(() => {
     const changed = () => setPreferencesRevision(value => value + 1);
@@ -1509,7 +1517,12 @@ export default function App() {
     let authEventReceived = false;
     getCurrentUserSession().then((session) => {
       if (!active || authEventReceived || passwordRecoveryRef.current) return;
-      if (session?.user) {
+      if (session?.user && sessionNeedsTwoStep(session)) {
+        // Signed in with a password but not yet with the authenticator code: keep the
+        // device cache (it belongs to this user) and ask for the code on the landing page.
+        setAuthUser(null);
+        setPublicAuthMode('mfa');
+      } else if (session?.user) {
         prepareUserCache(session.user.id);
         const savedSync = Number(safeGetItem(`tmf_settings_last_sync_${session.user.id}`));
         setLastSettingsSyncAt(savedSync > 0 ? savedSync : null);
@@ -1543,6 +1556,7 @@ export default function App() {
       }
 
       if (event === 'SIGNED_OUT') {
+        void clearGoogleCredentialState().catch(() => showToast('Signed out. Android could not reset the Google account chooser.', 'warning'));
         setPublicAuthMode(passwordRecoveryRef.current ? 'login' : null);
         passwordRecoveryRef.current = false;
         setAuthUser(null);
@@ -1552,6 +1566,13 @@ export default function App() {
       }
       if (passwordRecoveryRef.current) return;
 
+      // Lock-free check: awaiting supabase auth calls inside this callback would deadlock.
+      if (session?.user && isConfirmedEmailUser(session.user) && sessionNeedsTwoStep(session)) {
+        setAuthUser(null);
+        // An open sign-in form shows its own code step; otherwise prompt on the landing page.
+        setPublicAuthMode(mode => mode === 'login' ? mode : 'mfa');
+        return;
+      }
       if (session?.user && isConfirmedEmailUser(session.user)) {
         prepareUserCache(session.user.id);
         setAuthUser({
@@ -1569,13 +1590,21 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (authLoading || (isCloudBackendConfigured() && (!isAuthenticated || !cloudHydrated))) return;
+    if (authLoading) return;
+    return configureDailyReviewReminder(authUserId, onboardingComplete && settings.notificationsEnabled && settings.dailyReviewReminder !== false, error => {
+      console.warn('Could not configure daily review reminder:', error);
+      showToast('Could not update the daily reminder. Check notification settings.', 'error');
+    });
+  }, [authLoading, authUserId, onboardingComplete, settings.notificationsEnabled, settings.dailyReviewReminder]);
+
+  useEffect(() => {
+    if (authLoading || (isCloudBackendConfigured() && (!isAuthenticated || !cloudHydrated)) || (isAuthenticated && !onboardingComplete)) return;
     void configureNotificationInterceptor(settings.autoExtractSms && (!isCloudBackendConfigured() || isAuthenticated), settings.notificationsEnabled, Boolean(settings.locationTracking), authUser?.id || '', Boolean(settings.autoExtractEmailNotifications), accounts.map(account => account.accountNumberLast4).filter(value => /^\d{4}$/.test(value)), ignoredAccountSuggestions)
       .catch(error => {
         console.warn('Could not configure background payment tracking:', error);
         showToast('Could not configure background payment tracking. Please retry.', 'error');
       });
-  }, [settings.autoExtractSms, settings.notificationsEnabled, settings.locationTracking, settings.autoExtractEmailNotifications, authUser?.id, isAuthenticated, authLoading, cloudHydrated, accounts, ignoredAccountSuggestions]);
+  }, [settings.autoExtractSms, settings.notificationsEnabled, settings.locationTracking, settings.autoExtractEmailNotifications, authUser?.id, isAuthenticated, authLoading, cloudHydrated, onboardingComplete, accounts, ignoredAccountSuggestions]);
 
   useEffect(() => {
     if (!authUser) return;
@@ -1586,7 +1615,7 @@ export default function App() {
   }, [authUser?.id]);
 
   useEffect(() => {
-    if (!isUnlocked || isAppLoading || (cloudReady && !cloudHydrated) || editingTransaction || accountActions.length === 0) return;
+    if (!promptsReady || editingTransaction || accountActions.length === 0) return;
     const action = accountActions[0];
     if (action.owner !== authUser?.id) {
       setAccountActions(previous => previous.slice(1));
@@ -1608,7 +1637,7 @@ export default function App() {
       console.warn('Could not acknowledge account suggestion:', error);
       showToast('Could not acknowledge account suggestion. It may be shown again.', 'error');
     });
-  }, [accountActions, accounts, authUser?.id, cloudReady, cloudHydrated, editingTransaction, isAppLoading, isUnlocked]);
+  }, [accountActions, accounts, authUser?.id, editingTransaction, promptsReady]);
 
   useEffect(() => {
     if (isCloudBackendConfigured() && !isAuthenticated) return;
@@ -1718,17 +1747,14 @@ export default function App() {
       }
       const locationTag = detectedLocation || existing?.location;
       if (!existing) {
-        const result = parseNotification(`${payment.title} ${payment.text}`, locationTag || null, latest.transactions, latest.pendingNotifications, false);
+        const result = parseNotification(`${payment.title}\n${payment.text}`, locationTag || null, latest.transactions, latest.pendingNotifications, false, payment);
         if (!result || result.isDuplicate) {
           await resolveInterceptedPayment(id);
           return;
         }
-        const posted = new Date(payment.postedAt);
         const parsed = {
           ...result.parsed, id,
           description: payment.description, categoryOverride: payment.categoryOverride,
-          date: toLocalISODate(posted),
-          time: `${String(posted.getHours()).padStart(2, '0')}:${String(posted.getMinutes()).padStart(2, '0')}`,
         };
         const next = [parsed, ...latest.pendingNotifications];
         if (!safeSetItem('tmf_pending_notifications', JSON.stringify(next))) return;
@@ -1849,7 +1875,7 @@ export default function App() {
 
   // Real-time Push-Style Budget Notification Monitor (80% and 100% Thresholds)
   useEffect(() => {
-    if (!settings.notificationsEnabled || settings.budgetAlertsEnabled === false) return;
+    if (!promptsReady || !settings.notificationsEnabled || settings.budgetAlertsEnabled === false) return;
     const newAlerts = checkBudgetThresholds(transactions, categories, settings.currencySymbol, undefined, settings.locale);
     if (newAlerts && newAlerts.length > 0) {
       newAlerts.forEach((alert) => recordNotificationHistory({
@@ -1859,7 +1885,7 @@ export default function App() {
       }));
       setActiveBudgetPushAlert(newAlerts[0]);
     }
-  }, [transactions, categories, settings.currencySymbol, settings.locale, settings.notificationsEnabled, settings.budgetAlertsEnabled]);
+  }, [promptsReady, transactions, categories, settings.currencySymbol, settings.locale, settings.notificationsEnabled, settings.budgetAlertsEnabled]);
 
   // Passcode verification with brute-force lockout protection
   const handlePasscodeUnlock = async (e: React.FormEvent) => {
@@ -1993,10 +2019,10 @@ export default function App() {
         showToast('Account not found or ambiguous. Add it in Accounts or use Edit to choose an account.', 'error');
         return;
       }
-      let categorized: ParsedNotification;
+      let prepared: ReturnType<typeof prepareNotificationAdd>;
       const generation = cloudGenerationRef.current;
       try {
-        categorized = await categorizeNotification(notif, snapshot.categories);
+        prepared = await prepareNotificationAdd(notif, snapshot.accounts, snapshot.categories);
       } catch (error) {
         if (generation === cloudGenerationRef.current) {
           showToast(error instanceof Error ? error.message : 'Invalid category. Edit the payment in the app.', 'error');
@@ -2011,14 +2037,7 @@ export default function App() {
         showToast('Payment details changed during categorisation. Nothing was added; please retry.', 'warning');
         return;
       }
-      const { transaction: createdTx, accounts: nextAccounts, categories: nextCategories } = createPaymentTransaction(categorized, snapshot.accounts, snapshot.categories);
-      const categoryReviewText = notificationCategoryReviewText(notif, snapshot.categories);
-      const newTx: Transaction = {
-        ...createdTx,
-        categoryOrigin: categoryReviewText ? 'eligible' : categorized.categoryOverride
-          ? 'user-edited'
-          : createdTx.category.toLowerCase() === 'uncategorized' ? 'eligible' : 'rule',
-      };
+      const { transaction: newTx, accounts: nextAccounts, categories: nextCategories, categorized, categoryReviewText } = prepared;
       const nextTransactions = [newTx, ...snapshot.transactions];
       if (categoryReviewText) {
         try {
@@ -2149,7 +2168,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!isUnlocked || isAppLoading || (cloudReady && !cloudHydrated) || editingTransaction || paymentActions.length === 0) return;
+    if (!promptsReady || editingTransaction || paymentActions.length === 0) return;
     const payment = paymentActions[0];
     const notification = pendingNotifications.find(n => n.id === `native_${payment.id}`);
     if (!notification) {
@@ -2162,7 +2181,7 @@ export default function App() {
     else if (payment.action === 'add') handleConfirmAddNotification(notification);
     else setIsNotificationModalOpen(true);
     void acknowledgePaymentAction(payment.id).catch(error => console.warn('Could not acknowledge payment action:', error));
-  }, [paymentActions, pendingNotifications, isUnlocked, isAppLoading, editingTransaction, cloudReady, cloudHydrated]);
+  }, [paymentActions, pendingNotifications, promptsReady, editingTransaction]);
 
   const handleInterceptedFromSimulator = (notif: ParsedNotification) => {
     recordExtractedHistory(notif);
@@ -3479,6 +3498,7 @@ export default function App() {
       <Suspense fallback={<AppLaunchLoader reduceMotion={reduceMotion} />}>
         <LandingPage mode={isPasswordRecovery ? 'set_new_password' : publicAuthMode}
           onModeChange={setPublicAuthMode} onSuccess={handleAuthSuccess} />
+        {!isPasswordRecovery && <AppUpdatePrompt />}
       </Suspense>
     );
   }
@@ -3555,7 +3575,8 @@ export default function App() {
     <MotionConfig reducedMotion="user">
     <div className="app-viewport flex bg-obsidian text-[#f0f0f0] font-sans overflow-hidden">
       <FirstLoginSetup key={authUser.id} userId={authUser.id} settings={settings}
-        onUpdate={patch => setSettings(prev => ({ ...prev, ...patch }))} onNavigate={setActiveTab} />
+        onUpdate={patch => setSettings(prev => ({ ...prev, ...patch }))} onNavigate={setActiveTab}
+        onComplete={() => setOnboardedOwner(authUser.id)} />
       <a className="skip-link" href="#main-content">Skip to main content</a>
       {/* Nothing Desktop Navigation Sidebar */}
       <div className="hidden lg:block h-full shrink-0">
@@ -3573,7 +3594,7 @@ export default function App() {
       {/* Main Content View Container */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-obsidian">
         {/* Header */}
-        <AppUpdatePrompt />
+        <AppUpdatePrompt enabled={promptsReady} backgroundEnabled={onboardingComplete && settings.notificationsEnabled} />
         <Header
           title={
             activeTab === 'dashboard'

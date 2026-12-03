@@ -336,6 +336,7 @@ export interface UserSettings {
   autoExtractSms: boolean;
   autoExtractEmailNotifications?: boolean;
   notificationsEnabled: boolean;
+  dailyReviewReminder?: boolean;
   budgetAlertsEnabled?: boolean;
   defaultNetWorthMasked?: boolean;
   autoCollapseExpandOnScroll?: boolean;

@@ -6,6 +6,41 @@ import { parseUPIFormat } from '../services/notification/UPIParser';
 import { parseBankTemplate } from '../services/notification/BankTemplateParser';
 import { sanitizeMerchantCandidate } from '../services/notification/merchantSanitizer';
 import { parseNotification } from '../services/notification/ParserManager';
+import fixtures from './notificationEligibility.fixtures.json';
+
+test('PNB Dt/UPI receipt and app echoes agree on the transaction, not the balance or fraud footer', () => {
+  const examples = fixtures.filter(f => f.accepted && /Sample (?:spoon|Payer)/.test(f.title + f.text));
+  assert.equal(examples.length, 7);
+  for (const f of examples) {
+    const result = parseNotification(`${f.title}\n${f.text}`, null, [], [], false, { ...f, postedAt: 1 });
+    assert.ok(result);
+    const p = result.parsed;
+    assert.equal(p.amount, 270);
+    const credit = /Sample Payer/.test(f.title + f.text);
+    assert.equal(p.payeeOrPayer, credit ? 'Sample Payer' : 'Sample spoon re');
+    assert.equal(p.type, credit ? 'credit' : 'debit');
+    assert.equal(p.paymentMethod, 'UPI');
+    if (f.title === 'AD-PUNBNK-S') {
+      assert.equal(p.date, '2026-10-05');
+      assert.equal(p.time, '19:12');
+      assert.equal(p.accountLast4, '0042');
+      assert.equal(p.availableBalance, 310.75);
+      assert.equal(p.appSource, 'Punjab National Bank');
+    }
+    if (/000000123456/.test(f.text)) assert.equal(p.refNumber, '000000123456');
+  }
+});
+
+test('reference matches across formats but does not collapse a reversal, different reference or unreferenced repeat', () => {
+  const original = parseNotification('Paid ₹270 to Sample Store. UPI Ref No. 000000123456', null, [], [], false)!.parsed;
+  for (const [text, expected] of [
+    ['A/c X0042 debited INR 270 to Sample Store thru UPI:000000123456.-PNB', true],
+    ['₹270 refunded for payment to Sample Store. UTR 000000123456', false],
+    ['Paid ₹270 to Sample Store. UPI Ref No. 000000123457', false],
+    ['Paid ₹270 to Sample Store', false],
+    ['Paid ₹270 to Sample Store', false],
+  ] as const) assert.equal(parseNotification(text, null, [], [original])?.isDuplicate, expected);
+});
 
 test('direction: refunds, reversals and cashback are credits even when "paid"/"debited" appears', () => {
   assert.equal(extractWithKeywords('Refund of Rs 499 for your payment to Amazon has been processed').type, 'credit');

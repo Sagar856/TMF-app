@@ -9,6 +9,7 @@ import { runInNewContext } from 'node:vm';
 import type { AuthModal as AuthComponent } from './AuthModal';
 import type LandingPage from './LandingPage';
 import type { ProfileSettings as ProfileComponent } from './settings/ProfileSettings';
+import { SIDE_DEPTH_PX, sideFit } from './landing/landingMotion';
 
 test('public entry opens the overview, ordinary auth forms or mandatory recovery without a guest workspace', () => {
   const bundle = buildSync({
@@ -30,7 +31,7 @@ test('public entry opens the overview, ordinary auth forms or mandatory recovery
   assert.match(overview, /id="welcome-features"/);
   assert.match(overview, /id="welcome-more"/);
   assert.doesNotMatch(overview, /role="dialog"|<input|inert=""/);
-  for (const [mode, title] of [['register', 'Create New Account'], ['login', 'Sign In To MINARTH']] as const) {
+  for (const [mode, title] of [['register', 'Create your account'], ['login', 'Welcome back']] as const) {
     const form = render(mode);
     assert.match(form, /class="lp-root" data-auth="open" data-layout="side"/);
     assert.match(form, /class="lp" inert=""/);
@@ -39,16 +40,32 @@ test('public entry opens the overview, ordinary auth forms or mandatory recovery
     assert.match(form, /aria-label="Close account form"/);
   }
   const recovery = render('set_new_password');
+  assert.doesNotMatch(render('register'), /Continue with Google/); // rollout flag is unset
   assert.match(recovery, /Set New Password/);
   assert.match(recovery, /data-solo="true"/);
   assert.doesNotMatch(recovery, /id="welcome-features"|aria-label="Close account form"/);
+});
+
+test('side account form scales the swung-back page so it stays clear of the panel', () => {
+  const rem = 16;
+  for (const tilt of [10, 0]) {
+    for (const width of [760, 800, 1024, 1440, 2560]) {
+      const fit = sideFit(width, rem, tilt);
+      const panel = Math.min(Math.max(22 * rem, .43 * width), 30 * rem);
+      const angle = tilt * Math.PI / 180;
+      const edge = width * fit;
+      const projectedRight = rem + edge * Math.cos(angle) * SIDE_DEPTH_PX / (SIDE_DEPTH_PX + edge * Math.sin(angle));
+      assert.ok(fit > .3 && fit <= 1, `${width}px fit ${fit}`);
+      assert.ok(projectedRight <= width - panel - rem + .01, `${width}px page overlaps the form at ${tilt}deg`);
+    }
+  }
 });
 
 test('identity glass keeps all auth modes and required forms can be non-dismissible', () => {
   const bundle = buildSync({
     entryPoints: [fileURLToPath(new URL('./AuthModal.tsx', import.meta.url))],
     bundle: true, platform: 'node', format: 'cjs', packages: 'external', write: false,
-    define: { 'import.meta.env': '{}' }, loader: { '.css': 'empty' },
+    define: { 'import.meta.env': '{"VITE_GOOGLE_WEB_CLIENT_ID":"test.apps.googleusercontent.com"}' }, loader: { '.css': 'empty' },
   });
   const module: { exports: Partial<{ AuthModal: typeof AuthComponent }> } = { exports: {} };
   let native = false;
@@ -60,28 +77,30 @@ test('identity glass keeps all auth modes and required forms can be non-dismissi
   });
   const { AuthModal } = module.exports;
   assert.ok(AuthModal);
-  for (const initialMode of ['login', 'register', 'verify_email', 'forgot_password', 'set_new_password'] as const) {
+  for (const initialMode of ['login', 'register', 'verify_email', 'forgot_password', 'set_new_password', 'mfa'] as const) {
     const markup = renderToStaticMarkup(
       <AuthModal initialMode={initialMode} canClose={false} onClose={() => {}} onSuccess={() => {}} />
     );
     assert.match(markup, /identity-glass identity-login/);
     assert.match(markup, /role="dialog" aria-modal="true" aria-labelledby="auth-heading"/);
-    assert.match(markup, /type="submit"/);
+    if (initialMode !== 'mfa') assert.match(markup, /type="submit"/);
+    if (initialMode === 'login' || initialMode === 'register' || initialMode === 'verify_email') {
+      assert.match(markup, /<button type="button" class="auth-google"[^>]*>[\s\S]*?Continue with Google<\/button>/);
+    } else assert.doesNotMatch(markup, /Continue with Google/);
     assert.match(markup, /src="\.\/icons\/minarth.svg"/);
     assert.doesNotMatch(markup, /aria-label="Close account form"/);
     if (initialMode === 'login') {
-      assert.match(markup, /Sign In To MINARTH/);
+      assert.match(markup, /Welcome back/);
       assert.match(markup, /Forgot Password\?/);
       assert.match(markup, /Register Now/);
       assert.match(markup, /type="email"/);
       assert.match(markup, /type="password"/);
     }
     if (initialMode === 'register' || initialMode === 'verify_email') {
-      assert.match(markup, />Verify<\/button>/);
+      assert.match(markup, /<button[^>]*disabled=""[^>]*>Verify<\/button>/);
       assert.match(markup, /disabled=""[^>]*>Create account<\/button>/);
-      assert.match(markup, /autoComplete="new-password"/i);
-      assert.match(markup, /aria-label="Show password"/);
-      assert.doesNotMatch(markup, /Password requirements|Pending: At least 8 characters/);
+      assert.match(markup, /aria-label="Registration steps"/);
+      assert.doesNotMatch(markup, /type="password"|autocomplete="new-password"|Show password|Confirm password|Password requirements/i);
     }
     if (initialMode === 'set_new_password') {
       assert.match(markup, /Confirm password/);

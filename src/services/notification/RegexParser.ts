@@ -80,9 +80,9 @@ export function extractWithRegex(text: string): RegexExtractionResult {
   // Examples: "Ref 421901234567", "UPI Ref: 629104812345", "Txn ID: P260809123456", "UTR: 908123765432"
   // Require an explicit label and a token that contains digits so ordinary words aren't captured.
   const refRegexes = [
-    /(?:upi\s*ref(?:\s*no)?|ref(?:erence)?\s*no\.?|rrn|utr|txn\s*id|transaction\s*id)[\s:=#.-]*([a-zA-Z0-9]{8,22})/i,
-    /\bref[\s:=#.-]+([a-zA-Z0-9]{8,22})/i,
+    /\b(?:upi\s*(?:ref(?:erence)?(?:\s*(?:no|number|id))?|(?:txn|transaction)\s*id)|ref(?:erence)?\s*(?:no|number|id)|rrn|utr)[\s:=#.-]*([a-zA-Z0-9]{8,22})\b/i,
     /\bupi[\/:-](?:p2[ap][\/:-])?([0-9]{8,22})\b/i,
+    /\b(?:ref|txn\s*id|transaction\s*id)[\s:=#.-]+([a-zA-Z0-9]{8,22})\b/i,
   ];
 
   for (const regex of refRegexes) {

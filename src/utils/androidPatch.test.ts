@@ -95,7 +95,7 @@ test('Background update notifications are scheduled, bounded, permission-aware a
   assert.match(worker, /ExistingWorkPolicy\.KEEP/);
   assert.match(worker, /NetworkType\.CONNECTED/);
   assert.match(worker, /synchronized \(AppUpdateWorker\.class\)/);
-  assert.match(worker, /if \(!supported\(context\)\) return Result\.success\(\)/);
+  assert.match(worker, /if \(!enabled\(context\) \|\| !supported\(context\)\) return Result\.success\(\)/);
   assert.match(worker, /"com\.android\.vending"/);
   assert.match(worker, /code <= installedCode/);
   assert.match(worker, /getLong\("notifiedVersion", 0\) >= code/);
@@ -109,10 +109,12 @@ test('Background update notifications are scheduled, bounded, permission-aware a
   assert.match(worker, /output\.size\(\) \+ count > 32768/);
   assert.match(worker, /getRunAttemptCount\(\) < 3/);
   assert.match(worker, /rawCode instanceof Integer \|\| rawCode instanceof Long/);
-  assert.match(plugin, /getBoolean\("permissionAsked", false\)/);
-  assert.match(plugin, /requestPermissionForAlias\("notifications"/);
+  assert.match(worker, /getBoolean\("enabled", false\)/);
+  assert.match(worker, /if \(!enabled\(context\) \|\| isStopped\(\)\) return Result\.success\(\)/);
+  assert.match(plugin, /AppUpdateWorker\.configure\(getContext\(\), Boolean\.TRUE\.equals\(call\.getBoolean\("enabled"\)\)\)/);
+  assert.doesNotMatch(plugin, /requestPermissionForAlias|PermissionCallback/);
   assert.match(prompt, /CapacitorApp\.addListener\('appStateChange'/);
-  assert.match(prompt, /startAutomaticUpdateChecks\(\)/);
+  assert.match(prompt, /configureAutomaticUpdateChecks\(backgroundEnabled\)/);
 });
 
 test('Android patch installs background queue and non-exported actions idempotently', () => {
@@ -250,7 +252,10 @@ test('Android patch installs background queue and non-exported actions idempoten
     ]) {
       assert.deepEqual(readFileSync(path), readFileSync(join(root, 'public', 'icons', 'icon-512.png')));
     }
-    assert.equal(readFileSync(join(java, 'MainActivity.java'), 'utf8').match(/registerPlugin\(/g)?.length, 2);
+    assert.equal(readFileSync(join(java, 'MainActivity.java'), 'utf8').match(/registerPlugin\(/g)?.length, 3);
+    assert.equal(readFileSync(join(java, 'MainActivity.java'), 'utf8').match(/registerPlugin\(MinarthGooglePlugin.class\)/g)?.length, 1);
+    assert.deepEqual(readFileSync(join(java, 'MinarthGooglePlugin.java')), readFileSync(join(root, 'native', 'google-auth-plugin', 'MinarthGooglePlugin.java')));
+    assert.equal(readFileSync(join(root, 'android', 'app', 'build.gradle'), 'utf8').match(/implementation 'androidx\.credentials:credentials-play-services-auth:/g)?.length, 1);
     assert.equal(readFileSync(join(java, 'MainActivity.java'), 'utf8').match(/registerPlugin\(AppUpdatePlugin.class\)/g)?.length, 1);
     assert.doesNotMatch(manifest, /REQUEST_INSTALL_PACKAGES/);
     assert.match(manifest, /name="minarth.sideloadUpdates" android:value="false"/);
@@ -270,7 +275,7 @@ test('Android patch installs background queue and non-exported actions idempoten
     assert.doesNotMatch(readFileSync(join(app, 'AndroidManifest.xml'), 'utf8'), /REQUEST_INSTALL_PACKAGES/);
     assert.deepEqual(readFileSync(join(app, 'res', 'layout', 'payment_notification.xml')),
       readFileSync(join(root, 'native', 'notification-intercept-plugin', 'res', 'layout', 'payment_notification.xml')));
-    for (const file of ['InterceptedPaymentStore.java', 'PaymentNotificationDetails.java', 'PaymentActionReceiver.java', 'PaymentSaveWorker.java', 'TransactionEligibility.java', 'NotificationInterceptPlugin.java', 'TmfNotificationListenerService.java']) {
+    for (const file of ['InterceptedPaymentStore.java', 'PaymentNotificationDetails.java', 'PaymentCaptureIndex.java', 'PaymentActionReceiver.java', 'PaymentSaveWorker.java', 'TransactionEligibility.java', 'NotificationInterceptPlugin.java', 'TmfNotificationListenerService.java']) {
       assert.deepEqual(readFileSync(join(java, file)), readFileSync(join(root, 'native', 'notification-intercept-plugin', file)));
     }
   } finally {

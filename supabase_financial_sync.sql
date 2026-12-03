@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS public.financial_sync_epochs (
 ALTER TABLE public.financial_sync_epochs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS own_financial_sync_epoch ON public.financial_sync_epochs;
 CREATE POLICY own_financial_sync_epoch ON public.financial_sync_epochs TO authenticated
-  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+  USING (user_id = auth.uid() AND (SELECT public.has_verified_email()))
+  WITH CHECK (user_id = auth.uid() AND (SELECT public.has_verified_email()));
 REVOKE ALL ON public.financial_sync_epochs FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.financial_sync_epochs TO authenticated;
 DO $$
@@ -30,7 +31,8 @@ CREATE TABLE IF NOT EXISTS public.financial_sync_receipts (
 ALTER TABLE public.financial_sync_receipts ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS own_financial_sync_receipts ON public.financial_sync_receipts;
 CREATE POLICY own_financial_sync_receipts ON public.financial_sync_receipts TO authenticated
-  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+  USING (user_id = auth.uid() AND (SELECT public.has_verified_email()))
+  WITH CHECK (user_id = auth.uid() AND (SELECT public.has_verified_email()));
 REVOKE ALL ON public.financial_sync_receipts FROM anon, authenticated;
 GRANT SELECT, INSERT, DELETE ON public.financial_sync_receipts TO authenticated;
 

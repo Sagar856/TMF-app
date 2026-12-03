@@ -2,13 +2,11 @@ import type { InterceptedPayment } from './notificationListener';
 import type { FinancialAccount, ParsedNotification, Transaction } from '../types/finance';
 import { parseNotification } from './notification/ParserManager';
 import { isEligiblePaymentNotification } from './notification/transactionEligibility';
-import { createPaymentTransaction, hasUnmatchedPaymentAccount } from '../utils/paymentTransaction';
-import { categorizeNotification } from './notificationCategorization';
+import { hasUnmatchedPaymentAccount } from '../utils/paymentTransaction';
+import { prepareNotificationAdd } from './notificationCategorization';
 import { notificationCategoryConfirmation } from '../utils/notificationCategoryFeedback';
-import { notificationCategoryReviewText } from '../utils/notificationCategoryJobs';
 import { safeGetJson } from '../utils/storage';
 import { createCashAccount, isCashWithdrawal } from '../utils/cashAccount';
-import { toLocalISODate } from '../utils/dates';
 import { isFinancialAccount } from '../utils/backup';
 import {
   getSupabaseClient, fetchTransactionsFromSupabase, fetchAccountsFromSupabase,
@@ -62,14 +60,12 @@ async function savePaymentWithLock(bridge: BackgroundBridge) {
     }))) throw new Error('Could not persist background payment receipt');
     return;
   }
-  const result = parseNotification(`${payment.title} ${payment.text}`, null, transactions, [], false);
+  const result = parseNotification(`${payment.title}\n${payment.text}`, null, transactions, [], false, payment);
   if (!result) throw new Error('Could not parse this payment. Use Edit in the app to review it');
   if (result.isDuplicate) {
     if (!bridge.complete(JSON.stringify({ owner: payment.owner, duplicate: true }))) throw new Error('Could not persist duplicate payment receipt');
     return;
   }
-  const posted = new Date(payment.postedAt);
-  if (!Number.isFinite(posted.getTime())) throw new Error('Invalid payment timestamp');
   const location = payment.location;
   if (location && (!Number.isFinite(location.lat) || !Number.isFinite(location.lng)
     || Math.abs(location.lat) > 90 || Math.abs(location.lng) > 180)) throw new Error('Invalid captured payment location');
@@ -78,22 +74,13 @@ async function savePaymentWithLock(bridge: BackgroundBridge) {
   if (location && !locationName) console.warn('Readable captured payment location unavailable; coordinates retained');
   const parsed: ParsedNotification = {
     ...result.parsed, id: `native_${payment.id}`, description: payment.description, categoryOverride: payment.categoryOverride,
-    date: toLocalISODate(posted),
-    time: `${String(posted.getHours()).padStart(2, '0')}:${String(posted.getMinutes()).padStart(2, '0')}`,
     location: location ? { lat: location.lat, lng: location.lng, name: locationName || 'Location name unavailable' } : undefined,
   };
   if (hasUnmatchedPaymentAccount(parsed, accounts)) throw new Error('Account not found or ambiguous. Add or select it in the app before saving.');
-  const categorized = await categorizeNotification(parsed, categories);
-  const categoryReviewText = notificationCategoryReviewText(parsed, categories);
-  const { transaction: createdTransaction } = createPaymentTransaction(categorized, accounts, categories);
-  const transaction: Transaction = {
-    ...createdTransaction,
-    categoryOrigin: categoryReviewText ? 'eligible' : parsed.categoryOverride
-      ? 'user-edited'
-      : createdTransaction.category.toLowerCase() === 'uncategorized' ? 'eligible' : 'rule',
-  };
+  const { transaction, categoryReviewText } = prepareNotificationAdd(parsed, accounts, categories);
+  const { categoryOrigin, ...paymentFields } = transaction;
   const { data: saved, error: saveError } = await client.rpc('add_notification_payment', {
-    payment: transaction, expected_user: payment.owner,
+    payment: { ...paymentFields, category_origin: categoryOrigin }, expected_user: payment.owner,
   });
   if (saveError) throw new Error(saveError.code === 'PGRST202'
     ? 'Background payment database migration is required. Payment retained for retry'

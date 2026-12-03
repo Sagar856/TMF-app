@@ -85,12 +85,17 @@ if (!appGradle.includes('androidx.work:work-runtime:2.9.1')) {
 if (!appGradle.includes('androidx.concurrent:concurrent-futures:1.1.0')) {
   appGradle += "\ndependencies { implementation 'androidx.concurrent:concurrent-futures:1.1.0' }\n";
 }
+for (const dependency of ['androidx.credentials:credentials:1.5.0', 'androidx.credentials:credentials-play-services-auth:1.5.0',
+  'com.google.android.libraries.identity.googleid:googleid:1.1.1']) {
+  if (!appGradle.includes(`'${dependency}'`)) appGradle += `\ndependencies { implementation '${dependency}' }\n`;
+}
 writeFileSync(appGradlePath, appGradle);
 copyFileSync(join(repoRoot, 'scripts', 'android-release.gradle'), join(androidAppDir, 'minarth-release.gradle'));
 
 // 1. Copy Java plugin sources
 mkdirSync(javaPackageDir, { recursive: true });
-for (const file of ['NotificationInterceptPlugin.java', 'TmfNotificationListenerService.java', 'TransactionEligibility.java', 'PaymentNotificationDetails.java', 'InterceptedPaymentStore.java', 'AccountSuggestionStore.java', 'PaymentActionReceiver.java', 'PaymentSaveWorker.java']) {
+copyFileSync(join(repoRoot, 'native', 'google-auth-plugin', 'MinarthGooglePlugin.java'), join(javaPackageDir, 'MinarthGooglePlugin.java'));
+for (const file of ['NotificationInterceptPlugin.java', 'TmfNotificationListenerService.java', 'TransactionEligibility.java', 'PaymentNotificationDetails.java', 'PaymentCaptureIndex.java', 'InterceptedPaymentStore.java', 'AccountSuggestionStore.java', 'PaymentActionReceiver.java', 'PaymentSaveWorker.java']) {
   copyFileSync(join(pluginSrcDir, file), join(javaPackageDir, file));
   console.log(`[patch-android] Copied ${file}`);
 }
@@ -241,11 +246,13 @@ if (!mainActivity.includes('NotificationInterceptPlugin')) {
 }
 
 mainActivity = readFileSync(mainActivityPath, 'utf8');
-if (!mainActivity.includes('registerPlugin(AppUpdatePlugin.class)')) {
-  if (!mainActivity.includes('public class MainActivity extends BridgeActivity {')) fail('Could not register AppUpdatePlugin');
-  mainActivity = mainActivity.replace('public class MainActivity extends BridgeActivity {',
-    'public class MainActivity extends BridgeActivity {\n    { registerPlugin(AppUpdatePlugin.class); }');
-  writeFileSync(mainActivityPath, mainActivity, 'utf8');
+for (const plugin of ['AppUpdatePlugin', 'MinarthGooglePlugin']) {
+  if (!mainActivity.includes(`registerPlugin(${plugin}.class)`)) {
+    if (!mainActivity.includes('public class MainActivity extends BridgeActivity {')) fail(`Could not register ${plugin}`);
+    mainActivity = mainActivity.replace('public class MainActivity extends BridgeActivity {',
+      `public class MainActivity extends BridgeActivity {\n    { registerPlugin(${plugin}.class); }`);
+    writeFileSync(mainActivityPath, mainActivity, 'utf8');
+  }
 }
 
 console.log('[patch-android] Done.');

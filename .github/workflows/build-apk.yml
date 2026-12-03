@@ -20,6 +20,9 @@ jobs:
       ANDROID_DISTRIBUTION: sideload
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || vars.VITE_SUPABASE_ANON_KEY }}
+      VITE_AUTH_CHALLENGE_URL: ${{ vars.VITE_AUTH_CHALLENGE_URL }}
+      VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+      VITE_GOOGLE_WEB_CLIENT_ID: ${{ vars.VITE_GOOGLE_WEB_CLIENT_ID }}
       VITE_PUBLIC_APP_URL: https://sagar856.github.io/TMF-app/
     steps:
       - uses: actions/checkout@v4
@@ -65,6 +68,7 @@ jobs:
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/minarth-apk.jks"
       - run: npm ci
+      - run: node scripts/check-auth-challenge.mjs
       - run: npm run lint && npm test && npm run build
       - run: npx cap add android && npx cap sync android && npm run android:patch
       - name: Download Gradle with bounded retries

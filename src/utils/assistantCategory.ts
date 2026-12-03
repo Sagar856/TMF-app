@@ -47,7 +47,8 @@ export function evaluateAssistantCategory(input: AssistantCategoryInput): Assist
   }
   if (before.id !== current.id || before.category !== current.category || before.subcategory !== current.subcategory
     || before.type !== current.type || before.title !== current.title || before.payeeOrPayer !== current.payeeOrPayer
-    || before.note !== current.note || before.rawText !== current.rawText || before.amount !== current.amount
+    // The local parser omits an absent note; Postgres returns SQL NULL on hydration.
+    || (before.note ?? undefined) !== (current.note ?? undefined) || before.rawText !== current.rawText || before.amount !== current.amount
     || before.date !== current.date || before.time !== current.time || before.accountId !== current.accountId
     || before.toAccountId !== current.toAccountId || before.paymentMethod !== current.paymentMethod
     || before.refNumber !== current.refNumber || before.source !== current.source || before.kind !== current.kind

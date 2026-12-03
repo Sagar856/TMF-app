@@ -1,6 +1,13 @@
 /* Landing shell, header, hero, closing call to action and the auth choreography.
    The feature sections live in landing/*.css and the account form in AuthModal.css. */
-.lp-root { position: relative; overflow-x: clip; background: var(--bg-app); }
+.lp-root {
+  position: relative;
+  overflow-x: clip;
+  background: var(--bg-app);
+  --auth-sheet-height: min(64dvh, 36rem);
+  --entry-button: hsl(calc(257 + var(--ui-hue-shift, 0)) 90% 86%);
+  --entry-button-ink: hsl(calc(257 + var(--ui-hue-shift, 0)) 36% 15%);
+}
 /* useDialog hides the page scrollbar while a form is open; keep the gutter so nothing shifts. */
 :root:has(.lp-root) { scrollbar-gutter: stable; }
 
@@ -10,8 +17,8 @@
   --lp-accent: var(--glass-accent);
   --lp-line: color-mix(in srgb, var(--lp-accent) 20%, var(--bg-app));
   --lp-paper: color-mix(in srgb, var(--bg-app) 93%, var(--lp-accent));
-  --lp-button: hsl(calc(257 + var(--ui-hue-shift, 0)) 90% 86%);
-  --lp-button-ink: hsl(calc(257 + var(--ui-hue-shift, 0)) 36% 15%);
+  --lp-button: var(--entry-button);
+  --lp-button-ink: var(--entry-button-ink);
   --lp-mono: "Space Mono", ui-monospace, monospace;
   --lp-ease: cubic-bezier(.22, .9, .24, 1);
   --lp-head: calc(70px + env(safe-area-inset-top, 0px));
@@ -19,7 +26,7 @@
   background: var(--bg-app);
   min-height: 100dvh;
   overflow-x: clip;
-  transform-origin: 50% var(--lp-origin-y, 50vh);
+  transform-origin: 0 var(--lp-origin-y, 50vh);
   font: 400 1rem/1.5 system-ui, sans-serif;
 }
 .lp :where(*) { font-family: inherit; }
@@ -154,13 +161,28 @@
 
 .lp[data-paused="true"] * { animation-play-state: paused !important; }
 
+/* Position the real page, not a duplicate preview. Reduced motion uses these same end positions.
+   `side` swings the page back on its left edge and scales it (--lp-fit, measured in LandingPage.tsx) so the
+   whole width stays visible beside the form; `sheet` lowers the page fully below the form. */
+.lp-root:not([data-auth="idle"]) {
+  background: radial-gradient(ellipse 55% 70% at 30% 50%, color-mix(in srgb, var(--glass-accent) 18%, transparent), transparent 70%) fixed, var(--bg-app);
+}
+.lp-root:not([data-auth="idle"]) .skip-link { visibility: hidden; }
+.lp-root[data-layout="sheet"] .lp { transform-origin: 50% var(--lp-top, 0px); }
+.lp-root[data-auth="open"] .lp {
+  box-shadow: 0 0 0 1px var(--lp-line), 0 2.5rem 5rem -1.5rem color-mix(in srgb, var(--lp-accent) 45%, transparent);
+}
+.lp-root[data-auth="open"][data-layout="side"] .lp {
+  transform: translateX(1rem) perspective(var(--lp-depth, 1600px)) rotateY(var(--lp-tilt, 10deg)) scale(var(--lp-fit, .6));
+}
+.lp-root[data-auth="open"][data-layout="sheet"] .lp {
+  transform: translateY(calc(var(--auth-sheet-height) + .75rem)) perspective(1200px) rotateX(5deg) scale(.95);
+}
+.lp-root[data-auth="open"] :is(.lp-in, .lp-word > span) { animation: none; }
+
 @media (prefers-reduced-motion: no-preference) {
-  /* Page to form hand-off: the page recedes while the form grows out of the pressed button. */
-  .lp { transition: transform .8s var(--lp-ease), opacity .6s ease; }
-  .lp-root[data-auth="open"][data-layout="side"] .lp {
-    transform: perspective(1500px) translate3d(calc(min(32vw, 460px) * -1), 0, -140px) rotateY(11deg) scale(.95); opacity: .42;
-  }
-  .lp-root[data-auth="open"][data-layout="sheet"] .lp { transform: translate3d(0, 100dvh, 0) scale(.9); opacity: .3; }
+  .lp { transition: transform .5s var(--lp-ease), box-shadow .5s; }
+  .lp-root[data-auth="open"] .lp { transition-duration: .75s; }
 
   .lp-aurora { animation: lp-drift 16s ease-in-out infinite alternate; }
   .lp-a2 { animation-duration: 21s; animation-direction: alternate-reverse; }

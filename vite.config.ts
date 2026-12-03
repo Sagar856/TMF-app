@@ -128,6 +128,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         app: fileURLToPath(new URL('./index.html', import.meta.url)),
+        googleAuth: fileURLToPath(new URL('./google-auth.html', import.meta.url)),
         paymentBackground: fileURLToPath(new URL('./payment-background.html', import.meta.url)),
       },
     },

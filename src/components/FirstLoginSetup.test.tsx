@@ -42,6 +42,9 @@ async function harness(completed = false) {
       name: 'setup-mocks',
       setup(build) {
         build.onLoad({ filter: /[\\/]hooks[\\/]useDialog\.ts$/ }, () => ({ contents: 'export const useDialog = () => ({ current: null });' }));
+        build.onLoad({ filter: /[\\/]hooks[\\/]useActivityState\.ts$/ }, () => ({
+          contents: "import { useState } from 'react'; export const useActivityState = (_key, initial) => useState(initial);",
+        }));
         build.onLoad({ filter: /[\\/]services[\\/](biometric|localNotifications|locationService)\.ts$/ }, () => ({
           contents: 'export const { enrollBiometric, requestPushNotificationPermission, requestDeviceLocationPermission } = globalThis.mock;',
         }));
@@ -50,7 +53,7 @@ async function harness(completed = false) {
     }],
   });
   const require = createRequire(import.meta.url);
-  const module: { exports: { FirstLoginSetup?: typeof FirstLoginSetup } } = { exports: {} };
+  const module: { exports: { FirstLoginSetup?: typeof FirstLoginSetup; isOnboardingComplete?: (userId: string) => boolean } } = { exports: {} };
   runInNewContext(bundle.outputFiles[0].text, {
     module, exports: module.exports, mock, console,
     require: (name: string) => name === 'react' ? {
@@ -74,15 +77,24 @@ async function harness(completed = false) {
   };
   return {
     calls, storage,
+    isOnboardingComplete: module.exports.isOnboardingComplete!,
     get settings() { return settings; },
     setGranted(value: boolean) { granted = value; },
     failWrites() { writeOk = false; },
-    render() {
+    render(onComplete?: () => void) {
       index = 0;
-      return Component({ userId: 'test', settings, onNavigate: () => {}, onUpdate: patch => { settings = { ...settings, ...patch }; } }) as React.ReactElement<{
+      return Component({ userId: 'test', settings, onNavigate: () => {}, onComplete, onUpdate: patch => { settings = { ...settings, ...patch }; } }) as React.ReactElement<{
         permission?: string; onCancel: () => void; onAllow: () => Promise<void>; error?: string;
         onSave: (credentials: { passcodeHash: string; passcodeSalt: string }) => void;
+        onComplete?: () => void;
       }>;
+    },
+    renderWalkthrough(onComplete: () => void) {
+      index = 0;
+      const wrapper = Component({ userId: 'test', settings, onNavigate: () => {}, onComplete, onUpdate: () => {} });
+      assert.equal(wrapper.type.name, 'AppWalkthrough');
+      index = 20;
+      return wrapper.type(wrapper.props);
     },
   };
 }
@@ -148,6 +160,17 @@ test('theme selection persists system preference and completion continues into w
   assert.equal(h.render().type.name, 'AppWalkthrough');
 });
 
+test('setup forwards completion and onboarding stays incomplete until the walkthrough is saved', async () => {
+  const h = await harness();
+  const onComplete = () => {};
+  for (let i = 0; i < 3; i++) h.render(onComplete).props.onCancel();
+  findElement(h.render(onComplete), element => element.type === 'button').props.onClick();
+  assert.equal(h.render(onComplete).props.onComplete, onComplete);
+  assert.equal(h.isOnboardingComplete('test'), false);
+  h.storage.set('tmf_walkthrough_v1_test', 'complete');
+  assert.equal(h.isOnboardingComplete('test'), true);
+});
+
 test('completion storage failures stay visible and setup can be retried', async () => {
   const h = await harness();
   for (let i = 0; i < 3; i++) h.render().props.onCancel();
@@ -156,4 +179,18 @@ test('completion storage failures stay visible and setup can be retried', async 
   const alert = findElement(h.render(), element => element.props.role === 'alert');
   assert.match(alert.props.children, /Could not save/);
   assert.equal(h.storage.get('tmf_first_login_setup_v1_test'), undefined);
+});
+
+test('walkthrough Skip notifies the startup gate only after durable completion', async () => {
+  for (const fail of [false, true]) {
+    const h = await harness();
+    for (let i = 0; i < 3; i++) h.render().props.onCancel();
+    findElement(h.render(), element => element.type === 'button').props.onClick();
+    let completed = 0;
+    if (fail) h.failWrites();
+    const walkthrough = h.renderWalkthrough(() => { completed++; });
+    findElement(walkthrough, element => element.type === 'button' && element.props.children === 'Skip').props.onClick();
+    assert.equal(completed, fail ? 0 : 1);
+    assert.equal(h.isOnboardingComplete('test'), !fail);
+  }
 });

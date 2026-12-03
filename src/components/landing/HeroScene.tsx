@@ -95,7 +95,7 @@ export function HeroScene({ paused, onTogglePause, animated }: Props) {
                 <span><b>Food budget</b><small>36% left</small></span>
               </div>
             </div>
-            <div className="lp-float lp-chip-pos" style={cssVars({ '--x': 22, '--y': 33, '--z': 30, '--d': '-4.1s' })}>
+            <div className="lp-float lp-chip-pos" style={cssVars({ '--x': 22, '--y': 28, '--z': 30, '--d': '-4.1s' })}>
               <div className="lp-chip lp-chip-mina">
                 <span className="lp-chip-icon"><Sparkles /></span>
                 <span><b>MINA</b><small>On-device AI</small></span>
@@ -104,7 +104,7 @@ export function HeroScene({ paused, onTogglePause, animated }: Props) {
             </div>
             <Coin x={-34} y={20} z={22} size={11} delay={0} />
             <Coin x={38} y={-34} z={18} size={8} delay={-2} />
-            <Coin x={-8} y={38} z={40} size={7} delay={-3.4} />
+            <Coin x={-13} y={25} z={40} size={7} delay={-3.4} />
           </div>
         </div>
       </div>

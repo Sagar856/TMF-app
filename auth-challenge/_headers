@@ -1,0 +1,3 @@
+/*
+  ! X-Frame-Options
+  Content-Security-Policy: frame-ancestors https://sagar856.github.io https://localhost;

@@ -41,13 +41,19 @@ dragged and bursts when tapped; a pinned 3D phone steps through the features as
 you scroll, and the feature tiles tilt under the pointer. The stack, phone and
 tiles are illustrative examples, not account data. The hero animation can be
 paused, and all motion is replaced by static content when reduced motion is
-enabled.
+enabled. Phones from 320px wide show the whole introduction without horizontal
+scrolling, and the hero chips and captions do not overlap.
 
-Choosing **Sign in** or **Sign up** is choreographed: on wider screens the page
-recedes to the left while the form opens as a drawer from the right, and on
-phones the page slides down while the form opens from the tapped button. The
-form, its validation messages, the email-code step and the password checklist
-animate too. Closing (the close button, Escape or Android Back) plays the same
+Choosing **Sign in** or **Sign up** never covers the introduction. On screens
+at least 760px wide, the page swings back in 3D on its left edge and is scaled
+to stay fully visible while the form hinges in as a right-hand drawer. On
+narrower screens and Android, the page slides below a top form panel and
+remains scrollable underneath. Reduced motion uses the same final positions
+without animation. Registration starts with
+email verification: enter a valid address to request a code, then verify the
+code for that address to reveal the password fields. The form's progress and
+validation states also work without animation. Closing (the close button,
+Escape or Android Back) plays the same
 motion in reverse. Returning signed-in users go straight to their usual unlock or
 workspace flow.
 
@@ -116,7 +122,12 @@ in both light and dark themes, with the first tile highlighted like Home.
 Desktop budget and recurring panels use
 translucent nested surfaces rather than opaque white fills. The mobile palette
 strip and Apply button are compact while retaining touch-friendly targets.
+New accounts start with categories but no budget limits. Choose **Set limits**
+in Monitor Budget to start tracking. Its summary shows spending and utilization
+for budgeted categories only; existing users' saved limits are unchanged.
 The rounded mobile glass dock keeps all six destinations and safe-area spacing.
+In the desktop sidebar and mobile dock, the selection highlight glides to the
+chosen tab and its icon hops briefly; reduced motion keeps both still.
 Surface entrance fades, chart drawing and hover highlights respect reduced-motion
 preferences. Actions use violet gradients; losses and alerts retain status colors.
 The net-worth summary uses a compact, half-height card with reduced surrounding space.
@@ -130,7 +141,7 @@ Save Changes and Sign out. The account email is read-only and uses the signed-in
 Auth email when available; saving profile changes never edits the email.
 Save Changes stays disabled until the display name or photo differs from the
 saved profile (leading and trailing name whitespace is ignored).
-Change password, app passcode protection and
+Change password, two-step verification, app passcode protection and
 device biometrics live under Privacy & Security. Account setting contains cloud
 sync and Data & Backup; its nested Danger zone contains Reset all data and
 Delete account. Manage accounts ends with Manual Broker Portfolios. Sign out
@@ -158,6 +169,13 @@ Same as system follows Android/WebView's `prefers-color-scheme`, updates while
 the app is open or resumes, and also updates the native status bar. The theme
 choice is available in Settings > Appearance, backups and account preference
 sync; permissions and biometric enrollment remain device-local.
+Changing the theme spreads the new theme outward from the pressed control (the
+header theme button, or the focused control in Settings): light mode glows in
+with a soft bright edge and dark mode dims in like dusk. This uses the
+browser's View Transitions API (current Chrome, Edge and Android System
+WebView); other browsers, reduced motion and hidden tabs switch instantly.
+In-app payment alerts use the active theme's surfaces and text in both light
+and dark mode, with readable amounts and themed Add, Edit and Ignore actions.
 After setup, an account-specific glass
 walkthrough introduces Home, Accounts, Transactions, Investments, Loans and
 Settings. Next, Previous, Skip and Get started controls are available; completing
@@ -165,6 +183,15 @@ or skipping it is remembered locally for that account. It never adds sample
 records or enables permissions automatically. Previous stays visible but is
 disabled on the first step. The navigation footer remains visible while the
 walkthrough content scrolls on smaller screens.
+Nothing in the app opens before sign-in completes. In-app payment prompts,
+account suggestions, category-review prompts, budget alerts, the in-app update
+prompt and the 9 PM reminder wait until the user is signed in, unlocked, the
+first-login permission pop-ups are finished and the walkthrough is completed or
+skipped. Android payment capture is configured once setup finishes and then
+keeps posting its own notifications in the background; the signed-out landing
+page can still show an available update without requesting notification
+permission or starting background update alerts. Choosing **Later** on an
+update hides automatic prompts for that build until the app restarts.
 Android back and browser history restore UI activities within a page, including
 settings sections, filter selections, account details and loan histories, before
 returning to the previous page. Open dialogs close first. Saved financial records
@@ -278,6 +305,10 @@ is automatically kept private from every other user via RLS.
    If the optional admin tools are installed, also apply the updated
    [`supabase_admin.sql`](supabase_admin.sql) so the authorized admin data wipe
    remains compatible with the transaction guard.
+   Re-running the schema also installs the two-step verification checks;
+   [`supabase_mfa.sql`](supabase_mfa.sql) applies just those to an existing
+   project. Re-run `supabase_financial_sync.sql` afterwards (see
+   [Two-step verification](#two-step-verification)).
 
    **Admin console:** KPI groups (Users and subscriptions / Application usage)
    start collapsed with summary totals. Expand a group to see all metrics.
@@ -293,42 +324,13 @@ is automatically kept private from every other user via RLS.
    no additional SQL migration is required for the console layout.
 
 3. In Supabase Auth settings, enable **Email**, **Allow new users to sign up**
-   and **Confirm email**. Update **both Confirm signup and Magic Link** email
-   templates to display the code, for example:
-   ```html
-   <h2>Verify your MINARTH email</h2>
-   <p>Your verification code is: <strong>{{ .Token }}</strong></p>
-   <p>Enter this code in MINARTH. Ignore this email if you did not request it.</p>
-   ```
-   Use the case-sensitive `{{ .Token }}` with braces, not `.token` or just
-   `{{ .ConfirmationURL }}`, and save each template. The user's screenshot of
-   `{{ .Token }}` is correct for **Confirm signup**; it does not change emails
-   sent by **Magic Link**. Existing email addresses and retries may use that
-   template. Request a **fresh** code after saving: already-delivered emails
-   cannot change. Check the same Supabase project used by the deployed build.
-   The registration form's **Verify** button uses `signInWithOtp` (which sends a
-   link by default unless the template is changed), then `verifyOtp` with
-   `type: 'email'`. This runs on a separate, nonpersistent client. No app sign-in
-   occurs until the code is verified and **Create account** sets the password.
-   Supabase may create the pending Auth identity when requesting the code;
-   this is not completion of the in-app registration.
-   Before the first code request, the app calls `registration_email_exists`
-   with the trimmed, lowercased email. Existing Auth identities show an
-   **Account already exists** dialog with **Go to sign in** and **Use a different
-   email** actions; no signup code is sent. Resends in the same registration
-   flow remain possible after the pending identity is created. Returning to an
-   abandoned registration in a new flow counts as an existing identity; use
-   Sign in / Forgot Password to recover that account.
-   **Apply the updated `supabase_schema.sql` before deploying this app version.**
-   A missing lookup function or backend error blocks code sending and displays
-   an error rather than assuming the email is new. The function returns only a
-   boolean for an exact email, not user records, and does not require an admin
-   key in the browser. This UX intentionally discloses account existence; apply
-   gateway-level abuse controls/rate limits to the lookup endpoint in production
-   (Supabase Auth OTP limits do not rate-limit PostgREST RPC calls).
-   Configure production SMTP, sender identity, OTP expiry and server-side rate
-   limits; Supabase's development email limits are not suitable for public launch.
-   Email templates, confirmation settings and SMTP cannot be enabled from app code.
+   and **Confirm email**. Complete [Auth abuse protection](#auth-abuse-protection)
+   before opening signups. Registration calls `signUp` on a nonpersistent client
+   with a random, discarded password. Supabase may create a pending identity;
+   the app never checks whether an email is registered. Only a **signup** OTP
+   verified for that email permits setting the user-chosen password. Only
+   afterward is the confirmed session transferred to the app. Existing users
+   can sign in or request recovery; do not restore the old public lookup.
    In Auth password security, configure the same policy the app displays:
    **8+ characters, uppercase, lowercase, a number and a symbol**. New-password
    and reset forms show each met/pending rule, require matching confirmation,
@@ -341,18 +343,10 @@ is automatically kept private from every other user via RLS.
    (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), or set them as build
    secrets/environment variables in Netlify / GitHub Actions. These are baked
    in at build time — there is no Settings UI for end users to change them.
-5. **Required for Sign Up / Forgot Password to work:** in the Supabase
-   dashboard go to Authentication → URL Configuration → Redirect URLs, and add
-   every URL your deployed app is actually served from, e.g.:
-   - `http://localhost:3000/` (local dev)
-   - `https://<your-site>.netlify.app/` (Netlify)
-   - `https://<your-username>.github.io/TMF-app/` (GitHub Pages)
-
-   If a URL you use isn't in that list, Supabase rejects sign-up confirmation
-   and password-reset emails with `"requested path is invalid"` — this is a
-   Supabase project setting, not a bug in the app, and can only be fixed from
-   the Supabase dashboard. The in-app error message always tells you the
-   exact URL it tried to use, so you know exactly what to paste in.
+5. In **Authentication → URL Configuration**, set the Site URL and allow the
+   exact deployed HTTPS web recovery URL (including the Pages subpath/trailing
+   slash). Use that same URL for `AUTH_WEB_REDIRECT_URL`. No localhost redirects
+   or wildcard redirect patterns are needed in the production project.
 
 Closing sign-in or registration returns to the public introduction, never a
 guest workspace. Password recovery opens its required password form directly.
@@ -412,8 +406,8 @@ The repository is **not yet certified ready for publication**. Implemented:
   BigDataCloud/OpenStreetMap Nominatim, including before a transaction is saved.
   Profile photos upload with private cloud preferences.
 - Native password recovery accepts an email recovery code in-app rather than
-  generating WebView-localhost redirect links. Configure the Reset password
-  email template as described below. Web reset-link behavior remains available.
+  generating WebView-localhost redirect links. The signed Send Email Hook
+  sends the native code and web reset link together.
 - Native About includes Check for updates. Signed sideload installations use
   the APK updater; Play installations remain store-managed. Web downloads use
   the signed sideload APK, not a Play release.
@@ -509,31 +503,221 @@ provided above are already filled in. Do not invent retention promises:
 4. **Backups/logs:** inspect your actual Supabase plan's backup retention,
    Auth/log retention and hosting provider logs. State the real periods and
    explain that deleted records may remain in backups until those expire.
-   Include any other providers you enable, such as production SMTP.
+   Include Cloudflare Turnstile, the challenge host, Google Sign-In (if enabled) and Resend.
 5. Keep the existing accurate data/permission descriptions, remove all
    placeholders, deploy and open the public HTTPS privacy/deletion links without
    signing in. Submit those URLs and matching Data safety answers in Play Console.
 
-Supabase OTP reference:
-[Email OTP versus Magic Link templates](https://supabase.com/docs/guides/auth/auth-email-passwordless).
+### Auth abuse protection
 
-### Native password recovery email
+**Supabase Free:** the current implementation uses included TOTP MFA, database
+RLS/RPCs, CAPTCHA/rate limits, the Send Email hook and Edge Functions. It does
+not require paid phone MFA or the Team-only password/MFA verification-attempt
+hooks. Free usage quotas still apply (including 500 MB database storage and
+500,000 Edge Function invocations); inactive projects can pause after a week.
+The external email provider and challenge hosting have their own limits.
+Check [Supabase pricing](https://supabase.com/pricing) and
+[hook availability](https://supabase.com/docs/guides/auth/auth-hooks) before rollout.
 
-In Supabase **Authentication > Email Templates > Reset password**, include
-`{{ .Token }}` so Android users can enter the recovery code in MINARTH. Retain
-`{{ .ConfirmationURL }}` as a reset link for web users; for example:
+**Deployment gate:** SQL, function deployment, hosted Auth settings and new
+web/Android builds are separate operations. A frontend build alone does not
+protect public `/auth/v1` calls. Coordinate the cutover: old clients relied
+on the removed lookup and cannot satisfy CAPTCHA. Keep public access closed
+until all steps are ready; do not roll back by disabling the hook or CAPTCHA.
 
-```html
-<p>Your MINARTH password recovery code is: {{ .Token }}</p>
-<p>In the Android app, enter this code on Reset Password.</p>
-<p>On the web, <a href="{{ .ConfirmationURL }}">reset your password</a>.</p>
-```
+1. Apply `supabase_auth_security.sql` as the database owner. It drops the old
+   enumeration RPC and creates a private counter table and service-role-only
+   reservation RPC. Do not expose `minarth_auth_private` via the Data API.
+2. Verify a sender domain in Resend, disable open/click tracking for Auth mail,
+   and provision a sending-only key. In Supabase **Edge Function secrets**, set
+   `RESEND_API_KEY`, `AUTH_MAIL_FROM`, `AUTH_WEB_REDIRECT_URL` (one exact trusted
+   HTTPS app URL, no query/fragment), `AUTH_QUOTA_HMAC_SECRET` (unique random
+   ≥32 bytes; rotate at a UTC day boundary), and `SEND_EMAIL_HOOK_SECRET`
+   (Supabase-generated `v1,whsec_…`). `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`
+   are provided by the hosted runtime. Never put these secrets in `VITE_*`,
+   public config or workflow logs. Never log webhook bodies, addresses, tokens
+   or recovery links.
+3. Manually deploy `supabase functions deploy auth-email --no-verify-jwt
+   --project-ref <ref>`; only the existing market function is auto-deployed.
+   Enable [Authentication → Hooks → Send Email](https://supabase.com/docs/guides/auth/auth-hooks/send-email-hook)
+   (available on Free), selecting the HTTPS URL
+   `https://<ref>.supabase.co/functions/v1/auth-email` and the matching signing
+   secret. JWT verification is off **only** for this function: it verifies the
+   timestamped Standard Webhooks signature before accessing quota or mail.
+   The enabled hook **replaces SMTP and dashboard templates** for the project.
+   Supported mails are signup/OTP/magic link/reauthentication codes and recovery
+   (Android code plus fixed web link). Other flows such as invites, email changes
+   or optional security-notification emails are unsupported and fail closed;
+   don't enable flows your deployment hasn't implemented.
+4. Host the two files from `auth-challenge/` together on a **dedicated HTTPS
+   origin**, not on the app's origin. Allow framing with an HTTP response header
+   `Content-Security-Policy: frame-ancestors https://your-app.example https://localhost`
+   (use your actual web origin and the Capacitor Android origin); don't send
+   `X-Frame-Options: DENY/SAMEORIGIN`. If the app sets a CSP, permit the challenge
+   origin in `frame-src`. Keep Android System WebView current; no remote script
+   is installed on the app's origin and no native bridge allowlist change is needed.
+5. Create a **managed Turnstile** widget restricted to the challenge hostname.
+   Enable [Supabase Auth → Bot and Abuse Protection → CAPTCHA](https://supabase.com/docs/guides/auth/auth-captcha)
+   with **Turnstile** and its *secret*. Set the *public* `VITE_TURNSTILE_SITE_KEY`
+   and `VITE_AUTH_CHALLENGE_URL` (full HTTPS URL of the isolated `index.html`)
+   in web and native build environments and GitHub Actions variables. The signed
+   APK/Pages and Play workflows check both before building. A new, single-use token accompanies
+   password sign-in (including Settings password reauthentication), email signup/resends and
+   reset requests. Missing configuration or a blocked challenge prevents submission.
+   Auth, not JavaScript, rejects direct protected password/signup/recovery grants
+   without valid proof. Token refresh and verifying a code already sent are not
+   password grants. Disable anonymous sign-ins and unused identity providers.
+6. Configure [Auth → Rate Limits](https://supabase.com/docs/guides/auth/rate-limits):
+   keep a per-address send interval of at least 60 seconds, finite project email
+   and per-IP signup/OTP and verification limits, and a short OTP expiry (10 min).
+   The example configuration uses 100 project emails/hour, 20 signup/sign-in
+   and 15 verification requests/5 min/IP (provider token buckets can burst).
+   Size project/IP values to your traffic and monitor aggregate Auth/Resend failures and
+   rate-limit metrics, not mail contents. Enable secure password change (recent
+   login); the app does not use a `current_password` API field.
+   `supabase/config.toml` describes the
+   provider gates; CLI Auth settings reference `AUTH_TURNSTILE_SECRET`,
+   `AUTH_SEND_EMAIL_HOOK_URL` and `SEND_EMAIL_HOOK_SECRET`. Function deploy
+   **does not push hosted Auth settings**. Never configure a production sender
+   or project credentials for local tests.
 
-Configure the project Site URL to the real public app URL and whitelist the
-web deployment's exact redirect URL. Native recovery does not request a
-`https://localhost` redirect or require a custom deep link. Test actual delivery,
-expired codes, resends and password confirmation before release. Template and
-SMTP settings cannot be deployed by changing this repository.
+**What is counted:** up to **5 verification sends and 3 recovery sends** per
+trimmed, lowercased address per UTC calendar day, across clients, devices and
+direct Auth calls that send those mail types. The signed action, not the client,
+selects the bucket. Postgres reserves atomically *before* Resend; failure does
+not refund a reservation. The same signed event ID reuses its reservation and
+Resend idempotency key. Exhaustion silently suppresses mail (same success
+response); service/storage failures do not fall back to SMTP. These are limits
+on send reservations, not on all HTTP requests, nor a guarantee of delivery.
+Supabase may supersede a prior OTP even on a suppressed resend. Wait for the
+next UTC day if necessary. Neither account status nor remaining quota is offered
+by the app. Do not promise indistinguishable timing/provider errors.
+
+The table stores keyed address digests, UTC day, bucket and a bounded list of
+event IDs—not addresses, IPs, user metadata, passwords or codes. Each reservation
+prunes up to 32 old-day rows. For a strict retention schedule even when idle,
+schedule a daily database-owner job to `DELETE FROM minarth_auth_private.daily_mail
+WHERE utc_day < (now() AT TIME ZONE 'UTC')::date`. Provider logs/backups have
+their own retention. Quotas do not merge provider-specific aliases or stop a
+distributed actor with many mailboxes; CAPTCHA is not MFA or a concurrent-session
+limit. Do not use shared-IP bans or permanent account lockouts.
+
+**Local verification (no live Auth/mail/challenge traffic):**
+`node --import tsx --test src/utils/authFlow.test.ts src/utils/authSecurity.test.ts`.
+The tests use signed fixtures, injected transports, a disposable Postgres WASM
+database and mocked Auth clients. Before public release, validate the hosted
+configuration separately in an authorized staging project, including mail
+delivery, direct Auth protection, retries, expiry, web recovery and a real
+Android WebView. A local pass cannot certify any of those provider/device settings.
+
+### Continue with Google (web and Android)
+
+**Continue with Google** on both Sign up and Sign in accepts personal Gmail
+and Google Workspace accounts. It uses Google for identity (email and basic
+profile), **not Gmail, contacts, Drive or financial data**. No MINARTH signup
+email or password is required for this option. Supabase handles
+[verified identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking);
+MINARTH never looks up an account, merges records by email or changes their owner.
+Enrolled accounts still need their MINARTH authenticator code.
+
+**Rollout on Supabase Free:** social OAuth is included within your Auth usage
+limits. No new SQL, Edge Function, Firebase project, paid hostname or change to
+the Turnstile host is needed for Google. Keep existing quota, MFA and RLS setup.
+
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/overview),
+   create or select a project. Set up **Branding** (MINARTH, support email,
+   app homepage and published privacy policy) and **Audience → External**.
+   Add test users during testing; publish to production when ready. Use only
+   `openid`, `userinfo.email`, `userinfo.profile` under **Data Access**. Do
+   not enable the Gmail API.
+2. Under **Clients → Create client → Web application**, set the authorized
+   JavaScript origin to `https://sagar856.github.io` (no path). For **Authorized
+   redirect URIs**, copy the exact **Callback URL** displayed under Supabase
+   **Authentication → Sign In / Providers → Google**:
+   `https://<project-ref>.supabase.co/auth/v1/callback`.
+3. In that Supabase provider, enable **Google**, enter the **Web client ID**
+   and **Web client secret**, leave **Skip nonce checks** and **Allow users
+   without an email** off, and save. Under **Authentication → URL Configuration
+   → Redirect URLs**, add exactly `https://sagar856.github.io/TMF-app/google-auth.html`.
+   This is the **Supabase → app** return URL, not Google's redirect URI. Use
+   exact separate localhost URLs for a staging project. Keep email confirmations
+   enabled; don't enable anonymous sign-in or manual identity linking for this.
+4. For Android, create **Android** OAuth clients in the **same Google project**:
+   package `com.trackmoneyflow.app`, one client per signing certificate **SHA-1**.
+   For sideload releases, use the SHA-1 printed by `apksigner verify --print-certs`
+   on the signed APK; for Play installs, use **Play Console → App integrity →
+   App signing key certificate** (not the upload key). Register the debug
+   fingerprint separately for development. Android Credential Manager requests
+   an ID token for the **Web** client ID, not an Android ID. No `google-services.json`,
+   custom URL scheme or WebView Google login is used.
+5. In GitHub **Settings → Secrets and variables → Actions → Variables**, add
+   `VITE_GOOGLE_WEB_CLIENT_ID` = the **public Web client ID** ending in
+   `.apps.googleusercontent.com`. Set the same variable for local Vite builds.
+   **Never put the Google client secret in Vite, the APK, the repository or
+   Actions variables.** Rebuild/redeploy Pages and rebuild/install Android. An
+   unset ID keeps the Google option hidden; it does not break email sign-in.
+
+The web flow uses a same-tab PKCE code exchange; finish it in the tab where
+you started. Android uses the system Google account picker and a nonce-bound
+ID token verified by Supabase. Email signup/recovery and password grants
+continue to require Turnstile. **Google sign-in is a separate provider flow**:
+it relies on Google identity verification, not the email-form CAPTCHA or mail
+quota. No Google script runs on the financial app origin.
+
+Before rollout, use a test account to check first signup, repeat sign-in,
+cancel/retry, matching an existing confirmed account, and a TOTP-enrolled
+account on the actual Pages URL and each installed Android signing variant.
+If Android alone fails, first check the installed app's signing SHA-1, Google
+Play services availability, and that the Android and Web clients belong to the
+same project. See also the [Supabase Google setup guide](https://supabase.com/docs/guides/auth/social-login/auth-google).
+
+### Two-step verification
+
+Users can turn on authenticator-app two-step verification (TOTP) in **Settings
+> Privacy & Security > Two-step verification**. Setup shows a QR code, a setup
+key with **Copy key**, and an **Open in app** link for authenticator apps on the
+same phone. **Verify and turn on** requires a current 6-digit code. Turning it
+off and changing the account password also require a current code. It is opt-in;
+accounts without it sign in with their password as before.
+
+After password or Google sign-in, enrolled users see a code step before any financial
+data loads. Password recovery also asks for the code before the new password is
+saved. The database enforces this, not only the app: `has_verified_email()`
+(used by every RLS policy and data RPC) also requires `mfa_satisfied()`. That
+check passes for an AAL2 session or for an account with no verified factor, so
+a stolen password alone cannot read, change or delete financial data.
+
+1. Apply `supabase_mfa.sql` in the SQL Editor (or re-run the updated
+   `supabase_schema.sql`), then re-run `supabase_financial_sync.sql` so its
+   epoch and receipt policies also require the check. Both are safe to re-run.
+   Do this before shipping the build that offers the setting.
+2. In **Authentication → Multi-Factor**, keep **TOTP** enabled (the default on
+   every plan, including Free). Leave phone MFA off; it is a paid add-on and the
+   app does not use it. `supabase/config.toml` records these settings.
+3. Keep MFA security-notification emails disabled: the Send Email hook does not
+   support them and fails closed.
+
+Supabase limits code verification to 15 attempts per minute per IP; this
+limit is fixed. There are no recovery codes. A user who loses their
+authenticator contacts `minarth.co@gmail.com`; after an independently verified
+support recovery process (an email request alone is insufficient), the operator removes the factor as the database
+owner with `DELETE FROM auth.mfa_factors WHERE user_id = '<user id>'` and the
+user signs in with their password. Devices already signed in when two-step is
+turned on are blocked by the database immediately and ask for the code at their
+next token refresh (within about an hour) or sign-in. Android background
+payment saving reuses the stored AAL2 session; confirm it on a device after
+enabling two-step verification.
+
+**Local verification:**
+`node --import tsx --test src/utils/twoStep.test.ts src/utils/authFlow.test.ts`.
+It checks the code helpers, mocked enrolment/verification flows and SQL definition
+parity. The disposable Postgres WASM test applies the actual schema and finance
+migrations: an existing password-only session loses reads/writes across finance,
+preferences, pending payments and sync metadata immediately on enrollment.
+Snapshot/sync/reset/delete and background Add RPCs reject it; AAL2 restores access
+without weakening ownership or duplicate-Add protection. It does not exercise
+hosted Supabase MFA. Before release, repeat with real AAL1/AAL2 test-account
+tokens in staging, including direct REST reads/writes and background Add on Android.
 
 ### Building a signed Play release
 
@@ -629,17 +813,22 @@ Pages deployment; mobile availability starts only after Pages succeeds.
 
 ### Automatic update notifications
 
-Signed sideload builds check on launch and resume, and schedule native Android
+Signed sideload builds can show in-app updates on the signed-out landing page.
+After sign-in, permission choices and the walkthrough are complete, enabling
+notification alerts also enables native Android
 WorkManager checks roughly every 12 hours with an available network, even when
 the app is closed. The schedule survives normal process termination and reboot;
 Android battery restrictions may delay it. Force-stopping the app prevents
 background checks until it is opened again.
 
-Android 13+ asks for notification permission once. Enable MINARTH notifications
+The updater never requests notification permission itself; use the first-login
+notification disclosure or Settings. Fresh installs default to no background
+update work. Disabling background alerts cancels work and existing update alerts;
+an in-flight fetch cannot post after that cancellation. Enable MINARTH notifications
 and the **App updates** channel in Android Settings to receive alerts. Denying
 permission does not disable in-app update checks. One notification is posted
-per newer build; tapping it opens the app, where the update prompt appears
-after any required sign-in/unlock. Checks only fetch small, bounded metadata:
+per newer build; tapping it opens the app, where the update prompt appears on
+the landing page or after signed-in onboarding/unlock. Checks only fetch small, bounded metadata:
 they never download or install an APK in the background. Installation retains
 the existing checksum/package/signature verification and Android approval.
 Google Play-managed installations do not schedule sideload checks.
@@ -649,6 +838,11 @@ app, publish a higher versionCode, and confirm a single update notification.
 Tap it and verify the update prompt and installer approval. Repeat with
 notification permission/channel disabled, offline/recovery, reboot, and a
 Play-managed install. Android controls background execution timing.
+Also check a clean install: wait on the landing page, sign in, and pause at each
+permission choice and walkthrough step. No native permission request should
+appear without Continue, and no payment/budget/background-update/reminder alert
+should start before completing or skipping the walkthrough. The landing-page
+update prompt is the intentional exception.
 
 ### One-time signing setup (required)
 
@@ -740,6 +934,11 @@ Bank statement and payment-due previews can produce a separate statement
 alert rather than a transaction. These alerts do not import statement files.
 Only completed payments with an amount
 are queued; promotions, OTPs, requests, scheduled and failed payments are rejected.
+PNB debit alerts with a date/time, payee, UPI reference and trailing balance use
+the debited amount, not the available balance. If a bank and a payment app both
+announce a purchase, matching references identify the same payment; without a
+shared reference, pairing requires a close time, matching amount, direction and
+payee. Distinct references and ambiguous pairs are kept for review.
 The Android service persists captures before forwarding them to the WebView,
 so ordinary backgrounding, screen-off and Activity closure do not discard them.
 Native payment notifications show a structured lavender expanded card with
@@ -756,7 +955,9 @@ shared merchant/topic keywords. For example lunch, dinner, breakfast, Zomato
 and Swiggy map to an available Food & Dining category; petrol/taxi/pharmacy
 resolve to their respective available categories. Close category names work too.
 Notification Add uses the same immediate local rules whether MINA is enabled or
-not, so model startup does not delay saving.
+not, so model startup does not delay saving. Adding a valid displayed category
+or a clear Category/Description match accepts it; MINA doesn't ask you to review
+that decision again.
 Category replies are matched dynamically against current category and subcategory
 names (for example, Shopping can match Shopping & Tech or a Shopping subcategory).
 The local matcher can also recognize a complete custom category or subcategory
@@ -972,6 +1173,14 @@ continue deploying normally.
 
 ## Settings navigation
 
+With **Settings > Notifications > Device notifications** enabled, the daily
+review reminder says “Review or add today's transactions” at **9 PM local time**.
+Turn off **Daily transaction review** to keep other alerts. Android schedules
+one recurring local notification without exposing financial details; Android
+power restrictions or a force-stop can delay or prevent delivery. On the web,
+notification permission and an open, running MINARTH tab are required; this
+is not a server push service.
+
 Preferences opens a searchable menu. Account contains profile, cloud sync,
 broker connections, backup/restore and demo data. Notifications contains bank/UPI
 capture and push/budget alerts. Appearance contains theme, dashboard expansion
@@ -993,8 +1202,10 @@ verification, cancellation and removal are available in Settings. Local AI
 requires browser/WebView support for module workers, WebAssembly, Cache Storage
 and Web Locks; unsupported environments display an error. Check actual target
 Android WebView versions before release.
-In **Settings > Profile settings**, upload or edit a profile picture, adjust its
-square crop, zoom and rotation, then apply it and save the profile. Category
+In **Settings > Profile settings**, drag the photo inside the square crop,
+pinch or scroll to zoom, and double-tap to rotate. With the preview focused,
+use arrows, +/-, R or Home. **Apply photo** previews the thumbnail on the form;
+**Save Changes** updates the profile. Category
 creation and editing open in a viewport-attached sheet with the existing
 category, subcategory and budget controls.
 MINA uses concise MINARTH navigation and calculation guidance bundled with the

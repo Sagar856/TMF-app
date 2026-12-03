@@ -13,9 +13,9 @@ import { reconcileSavedPayments } from './savedPaymentReconciliation';
 import { createCashAccount, isCashWithdrawal } from './cashAccount';
 import type { InterceptedPayment } from '../services/notificationListener';
 import { parseTransactionSyncRevisions } from './transactionSync';
-import { categorizeNotification } from '../services/notificationCategorization';
+import { prepareNotificationAdd } from '../services/notificationCategorization';
+import { INITIAL_CATEGORIES } from '../data/initialData';
 import { notificationCategoryConfirmation } from './notificationCategoryFeedback';
-import { notificationCategoryReviewText } from './notificationCategoryJobs';
 
 const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 before(() => Object.defineProperty(globalThis, 'localStorage', {
@@ -54,7 +54,7 @@ const payment = {
 function harness() {
   const transactions: Transaction[] = [];
   const accounts = [{ ...bank }];
-  const completed: { transaction?: Transaction; duplicate?: boolean; account?: FinancialAccount; confirmation?: string }[] = [];
+  const completed: { transaction?: Transaction; duplicate?: boolean; account?: FinancialAccount; confirmation?: string; categoryReviewText?: string }[] = [];
   let calls = 0;
   const state = {
     bridge: {
@@ -68,11 +68,13 @@ function harness() {
     },
     getSupabaseClient: () => ({
       auth: { getUser: async () => ({ data: { user: { id: 'user-1', email_confirmed_at: 'confirmed' } }, error: null }) },
-      rpc: async (_name: string, args: { payment: Transaction; expected_user: string }) => {
+      rpc: async (_name: string, args: { payment: Transaction & { category_origin: Transaction['categoryOrigin'] }; expected_user: string }) => {
         calls++;
         assert.equal(args.expected_user, 'user-1');
         if (!transactions.some(value => value.id === args.payment.id)) {
-          transactions.push(args.payment);
+          const { category_origin, ...saved } = args.payment;
+          // add_notification_payment reads category_origin, not the domain property.
+          transactions.push({ ...saved, categoryOrigin: category_origin || 'rule' });
           accounts[0].balance -= args.payment.amount;
         }
         return { data: { saved: true, balance: accounts[0].balance }, error: null };
@@ -84,8 +86,8 @@ function harness() {
     fetchCategoriesFromSupabase: async () => [{
       id: 'groceries', name: 'Groceries', type: 'expense', iconName: 'Tag', subcategories: ['General'],
     }],
-    parseNotification, isEligiblePaymentNotification, createPaymentTransaction, categorizeNotification, hasUnmatchedPaymentAccount, toLocalISODate, isFinancialAccount,
-    notificationCategoryConfirmation, notificationCategoryReviewText, safeGetJson: () => ({}),
+    parseNotification, isEligiblePaymentNotification, prepareNotificationAdd, hasUnmatchedPaymentAccount, toLocalISODate, isFinancialAccount,
+    notificationCategoryConfirmation, safeGetJson: () => ({}),
     createCashAccount, isCashWithdrawal,
   };
   return { state, completed, accounts, transactions, calls: () => calls, run: () => runInNewContext(save, state) as Promise<void> };
@@ -123,6 +125,34 @@ test('background Shopping reply without a description saves under the current re
   assert.equal(h.transactions.length, 1);
   assert.equal(h.transactions[0].category, 'Shopping & Tech');
   assert.equal(h.accounts[0].balance, 3500);
+});
+
+test('a native Add receipt recovered after process death retains only unresolved category requests', async () => {
+  for (const [reply, expectedCategory, reviewText] of [
+    [{}, 'Transport & Fuel', undefined],
+    [{ categoryOverride: 'dinner', description: 'Uber' }, 'Food & Dining', undefined],
+    [{ description: 'dinner' }, 'Food & Dining', undefined],
+    [{ categoryOverride: 'dinner and petrol', description: 'pizza' }, 'Transport & Fuel', 'dinner and petrol'],
+    [{ categoryOverride: 'unmatched personal category', description: 'dinner' }, 'Transport & Fuel', 'unmatched personal category'],
+  ] as const) {
+    const h = harness();
+    h.state.fetchCategoriesFromSupabase = async () => INITIAL_CATEGORIES;
+    h.state.bridge.input = () => JSON.stringify({
+      ...payment, text: payment.text.replace('Big Bazaar', 'Uber'), description: '', ...reply,
+    });
+    const complete = h.state.bridge.complete;
+    h.state.bridge.complete = () => false;
+    await assert.rejects(h.run(), /persist background payment receipt/);
+    h.state.bridge.complete = complete;
+    await h.run();
+    const receipt = h.completed[0];
+    assert.equal(receipt.transaction?.category, expectedCategory);
+    assert.equal(receipt.transaction?.categoryOrigin, reviewText ? 'eligible' : 'user-edited');
+    assert.equal(receipt.categoryReviewText, reviewText);
+    assert.equal(receipt.confirmation, undefined);
+    assert.equal(h.calls(), 1);
+    assert.equal(h.accounts[0].balance, 3500);
+  }
 });
 
 test('notification category input resolves close category and subcategory names by transaction type', () => {
@@ -177,7 +207,7 @@ test('cold background Add saves the actual transaction and balance with descript
   assert.equal(saved.payeeOrPayer, 'Big Bazaar');
   assert.equal(saved.accountId, bank.id);
   assert.equal(saved.refNumber, '12345678');
-  assert.equal(saved.rawText, `${payment.title} ${payment.text}`);
+  assert.equal(saved.rawText, `${payment.title}\n${payment.text}`);
   assert.deepEqual(saved.location, payment.location);
   assert.equal(saved.date, toLocalISODate(new Date(payment.postedAt)));
   assert.equal(saved.time, '14:35');

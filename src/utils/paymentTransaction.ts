@@ -88,10 +88,21 @@ export function matchNotificationCategoryText(
     const words = categoryWords(subcategory);
     return words.length > 0 && words.join(' ') === inputName && !GENERIC_SUBCATEGORY_NAMES.has(inputName);
   });
-  if (best.phraseSubcategories.length > 1 && !exactSubcategory) return { status: 'ambiguous' };
-  const subcategory = exactSubcategory || best.phraseSubcategories[0]
-    || category.subcategories.find(value => best.related.some(match =>
-      categoryWords(match.subcategory).join(' ') === categoryWords(value).join(' ')))
+  const supportedSubcategories = new Set(best.phraseSubcategories);
+  for (const rule of best.related) {
+    const ruleWords = categoryWords(rule.subcategory);
+    const keywordWords = categoryWords(rule.matchedKeyword || '');
+    const exact = category.subcategories.filter(value => categoryWords(value).join(' ') === ruleWords.join(' '));
+    const namedIn = (phrase: string[]) => category.subcategories.filter(value => {
+      const words = categoryWords(value);
+      return !GENERIC_SUBCATEGORY_NAMES.has(words.join(' ')) && containsCategoryPhrase(phrase, words);
+    });
+    const keyword = namedIn(keywordWords);
+    const supported = exact.length ? exact : keyword.length ? keyword : namedIn(ruleWords);
+    for (const value of supported) supportedSubcategories.add(value);
+  }
+  if (supportedSubcategories.size > 1 && !exactSubcategory) return { status: 'ambiguous' };
+  const subcategory = exactSubcategory || [...supportedSubcategories][0]
     || category.subcategories.find(value => GENERIC_SUBCATEGORY_NAMES.has(value.toLowerCase()))
     || category.subcategories[0]
     || '';
@@ -215,8 +226,9 @@ export function isCashWithdrawalNotification(notification: Pick<ParsedNotificati
 export function createPaymentTransaction(notification: ParsedNotification, accounts: FinancialAccount[], categories: Category[]) {
   if (isCashWithdrawalNotification(notification)) return createCashWithdrawal(notification, accounts, categories);
   const targetType = notification.type === 'credit' ? 'income' : 'expense';
+  const categoryType = notification.categoryType === 'Investment' ? 'investment' : targetType;
   const matched = categories.find(category => category.name.toLowerCase() === notification.category.toLowerCase()
-    && (!notification.categoryOverride || category.type === targetType));
+    && category.type === categoryType);
   const category = matched || categories.find(value => value.type === targetType);
   const nextCategories = category ? categories : [...categories, {
     id: `cat_uncategorized_${targetType}`, name: 'Uncategorized', type: targetType,

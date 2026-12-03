@@ -511,6 +511,9 @@ main:focus {
 .light .bg-blue-600, .light .bg-blue-600 *,
 .light .bg-indigo-600, .light .bg-indigo-600 *,
 .light .bg-purple-600, .light .bg-purple-600 *,
+.light .bg-violet-600, .light .bg-violet-600 *,
+.light .bg-violet-700, .light .bg-violet-700 *,
+.light .from-violet-500.to-indigo-600, .light .from-violet-500.to-indigo-600 *,
 .light .bg-amber-600, .light .bg-amber-600 *,
 /* Dark "inverted" pills used for the active nav item / selected segment */
 .light .bg-slate-900, .light .bg-slate-900 *,
@@ -747,6 +750,27 @@ main:focus {
     transform: none !important;
   }
 }
+
+/* Theme switch (utils/themeTransition.ts): the new theme spreads from the pressed control with a soft
+   edge, blooming bright for light mode and settling from dusk for dark mode. Skipped for reduced motion. */
+@property --theme-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+:root[data-theme-shift]::view-transition-old(root),
+:root[data-theme-shift]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-theme-shift]::view-transition-new(root) {
+  --theme-edge: 9rem;
+  -webkit-mask-image: radial-gradient(circle at var(--theme-x) var(--theme-y), #000 calc(var(--theme-r) - var(--theme-edge)), transparent var(--theme-r));
+  mask-image: radial-gradient(circle at var(--theme-x) var(--theme-y), #000 calc(var(--theme-r) - var(--theme-edge)), transparent var(--theme-r));
+  animation: theme-spread 1.3s cubic-bezier(.45, .05, .25, 1) both, theme-bloom 1.3s ease-out both;
+}
+:root[data-theme-shift='dark']::view-transition-new(root) {
+  animation: theme-spread 1.1s cubic-bezier(.45, .05, .25, 1) both, theme-dusk 1.1s ease-out both;
+}
+@keyframes theme-spread { from { --theme-r: 0px; } to { --theme-r: calc(var(--theme-max, 150vmax) + 9rem); } }
+@keyframes theme-bloom { from { filter: brightness(1.5) saturate(1.25); } 55% { filter: brightness(1.12) saturate(1.05); } to { filter: none; } }
+@keyframes theme-dusk { from { filter: brightness(.4) saturate(.75); } to { filter: none; } }
 
 /* Premium glass surfaces shared by every app view (dark theme tokens; the .light block owns light mode). */
 :root:not(.light) {
@@ -1406,10 +1430,17 @@ main:focus {
 }
 
 .app-viewport :is(nav[aria-label="Primary navigation"], #mobile-bottom-navigation) button[aria-current="page"] {
-  background: var(--glass-selection) !important;
-  border-color: var(--dashboard-glass-edge) !important;
+  background: transparent !important;
+  border-color: transparent !important;
   color: var(--glass-accent) !important;
-  box-shadow: inset 0 1px 0 hsl(calc(257.368421 + var(--ui-hue-shift, 0)) 100% 92.54902% / 0.12);
+  box-shadow: none;
+}
+
+/* The selection colour lives on the sliding pill so it can glide between tabs. */
+.app-viewport nav[aria-label="Primary navigation"] button[aria-current="page"] > .sidebar-nav-pill {
+  background: var(--glass-selection) !important;
+  border: 1px solid var(--dashboard-glass-edge);
+  box-shadow: inset 0 1px 0 hsl(calc(257.368421 + var(--ui-hue-shift, 0)) 100% 92.54902% / 0.12), 0 8px 22px hsl(calc(242.168675 + var(--ui-hue-shift, 0)) 47.428571% 34.313725% / 0.16);
 }
 
 .app-viewport :is(nav[aria-label="Primary navigation"], #mobile-bottom-navigation) button[aria-current="page"] :is(svg, span:not(.bg-red-600)) {

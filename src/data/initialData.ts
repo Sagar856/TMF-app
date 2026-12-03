@@ -110,12 +110,12 @@ export const INITIAL_CATEGORIES: Category[] = [
   { id: 'cat_div', name: 'Dividends', type: 'income', iconName: 'TrendingUp', subcategories: ['Stock Dividends', 'MF Capital Gains', 'Interest'] },
   
   // Expense
-  { id: 'cat_food', name: 'Food & Dining', type: 'expense', iconName: 'Coffee', subcategories: ['Restaurants', 'Groceries', 'Coffee', 'Delivery'], budgetLimit: 15000 },
-  { id: 'cat_trans', name: 'Transport & Fuel', type: 'expense', iconName: 'Car', subcategories: ['Fuel', 'Cab Services', 'Public Transport', 'Vehicle Service'], budgetLimit: 8000 },
-  { id: 'cat_shop', name: 'Shopping & Tech', type: 'expense', iconName: 'ShoppingBag', subcategories: ['Electronics', 'Clothing', 'Gadgets', 'Home Goods'], budgetLimit: 20000 },
-  { id: 'cat_bills', name: 'Bills & Utilities', type: 'expense', iconName: 'Zap', subcategories: ['Electricity', 'Internet', 'Mobile Recharge', 'Rent'], budgetLimit: 25000 },
-  { id: 'cat_sub', name: 'Subscriptions', type: 'expense', iconName: 'Tv', subcategories: ['Streaming', 'Software AI', 'Gym Membership'], budgetLimit: 4000 },
-  { id: 'cat_health', name: 'Health & Fitness', type: 'expense', iconName: 'HeartPulse', subcategories: ['Medicines', 'Doctor Consult', 'Supplements'], budgetLimit: 5000 },
+  { id: 'cat_food', name: 'Food & Dining', type: 'expense', iconName: 'Coffee', subcategories: ['Restaurants', 'Groceries', 'Coffee', 'Delivery'] },
+  { id: 'cat_trans', name: 'Transport & Fuel', type: 'expense', iconName: 'Car', subcategories: ['Fuel', 'Cab Services', 'Public Transport', 'Vehicle Service'] },
+  { id: 'cat_shop', name: 'Shopping & Tech', type: 'expense', iconName: 'ShoppingBag', subcategories: ['Electronics', 'Clothing', 'Gadgets', 'Home Goods'] },
+  { id: 'cat_bills', name: 'Bills & Utilities', type: 'expense', iconName: 'Zap', subcategories: ['Electricity', 'Internet', 'Mobile Recharge', 'Rent'] },
+  { id: 'cat_sub', name: 'Subscriptions', type: 'expense', iconName: 'Tv', subcategories: ['Streaming', 'Software AI', 'Gym Membership'] },
+  { id: 'cat_health', name: 'Health & Fitness', type: 'expense', iconName: 'HeartPulse', subcategories: ['Medicines', 'Doctor Consult', 'Supplements'] },
   { id: 'cat_loans', name: 'Loans & Lends', type: 'expense', iconName: 'HandCoins', subcategories: ['EMI Repayment', 'Loan Received', 'Lent Out', 'Repayment Received'] },
 
   // Investment

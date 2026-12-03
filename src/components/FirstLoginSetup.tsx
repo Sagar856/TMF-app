@@ -17,12 +17,18 @@ export function needsFirstLoginSetup(userId: string): boolean {
     && safeGetItem(`tmf_walkthrough_v1_${userId}`) !== 'complete';
 }
 
+/** Setup always precedes the walkthrough, so a saved walkthrough completes onboarding on this device. */
+export function isOnboardingComplete(userId: string): boolean {
+  return safeGetItem(`tmf_walkthrough_v1_${userId}`) === 'complete';
+}
+
 export const FirstLoginSetup: React.FC<{
   userId: string;
   settings: UserSettings;
   onUpdate: (patch: Partial<UserSettings>) => void;
   onNavigate: (tab: string) => void;
-}> = ({ userId, settings, onUpdate, onNavigate }) => {
+  onComplete?: () => void;
+}> = ({ userId, settings, onUpdate, onNavigate, onComplete }) => {
   const [open, setOpen] = useState(() => needsFirstLoginSetup(userId));
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -71,7 +77,7 @@ export const FirstLoginSetup: React.FC<{
       setBusy(false);
     }
   };
-  if (!open) return <AppWalkthrough userId={userId} onNavigate={onNavigate} />;
+  if (!open) return <AppWalkthrough userId={userId} onNavigate={onNavigate} onComplete={onComplete} />;
   if (pinSetup) return <PasscodeSetupModal onClose={() => setPinSetup(false)} onSave={credentials => {
     onUpdate({ ...credentials, passcodeEnabled: true });
     setPinSetup(false);

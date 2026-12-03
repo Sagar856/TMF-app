@@ -273,7 +273,7 @@ public class NotificationInterceptPlugin extends Plugin {
         if (activeInstance == null) return;
 
         JSObject data = new JSObject();
-        for (String key : new String[] { "id", "packageName", "title", "text", "postedAt", "action", "description", "location", "owner", "transaction" }) {
+        for (String key : new String[] { "id", "packageName", "title", "text", "postedAt", "action", "categoryOverride", "description", "location", "owner", "transaction" }) {
             data.put(key, record.opt(key));
         }
         activeInstance.notifyListeners("notificationReceived", data);

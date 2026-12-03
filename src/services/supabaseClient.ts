@@ -2,11 +2,13 @@ import { createClient, SupabaseClient, AuthChangeEvent, Session } from '@supabas
 import { Transaction, Category, FinancialAccount, InvestmentRecord, LoanRecord } from '../types/finance';
 import { CloudSettings, parseCloudSettings } from '../utils/cloudSettings';
 import { isStrongPassword } from '../utils/passwordPolicy';
+import { isValidRegistrationEmail } from '../utils/authEmail';
 import { Capacitor } from '@capacitor/core';
 import { parseTransactionSyncRevisions } from '../utils/transactionSync';
 import { applyTransactionToAccounts } from '../utils/paymentTransaction';
 import { readFinancialEpoch } from '../utils/financialState';
 import { safeGetItem } from '../utils/storage';
+import { isTotpCode, normalizeTotpCode, sessionNeedsTwoStep, twoStepErrorMessage } from '../utils/twoStep';
 
 let supabaseInstance: SupabaseClient | null = null;
 let clientInitAttempted = false;
@@ -122,20 +124,29 @@ export function isConfirmedEmailUser(user: Session['user'] | null | undefined): 
   return Boolean(user?.email && user.email_confirmed_at);
 }
 
-export class EmailAlreadyRegisteredError extends Error {
-  constructor() {
-    super('An account with this email already exists. Please sign in instead.');
-    this.name = 'EmailAlreadyRegisteredError';
-  }
+function checkedCaptcha(value: string) {
+  if (!value || typeof value !== 'string' || value.length > 2048) throw new Error('Complete the security check and try again.');
+  return value;
+}
+
+function checkEmailRequest(error: { code?: string } | null) {
+  if (!error || ['user_already_exists', 'email_exists', 'user_not_found', 'over_email_send_rate_limit'].includes(error.code ?? '')) return;
+  if (error.code === 'captcha_failed') throw new Error('Security check expired. Complete a fresh check and retry.');
+  throw new Error('Email request unavailable. Wait a minute before trying again.');
+}
+
+/** A non-persistent client whose sign-ins never publish auth events to the application's session. */
+function createTransientAuthClient(purpose: string) {
+  const env = import.meta.env;
+  if (!getSupabaseClient()) throw new Error('Cloud backend is not configured for this build');
+  return createClient(env.VITE_SUPABASE_URL.trim(), env.VITE_SUPABASE_ANON_KEY.trim(), {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: `tmf-${purpose}-${crypto.randomUUID()}` },
+  });
 }
 
 /** Signup verification must not publish SIGNED_IN to the application's persistent client. */
 export function createEmailRegistration() {
-  const env = import.meta.env;
-  if (!getSupabaseClient()) throw new Error('Cloud backend is not configured for this build');
-  const client = createClient(env.VITE_SUPABASE_URL.trim(), env.VITE_SUPABASE_ANON_KEY.trim(), {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: `tmf-registration-${crypto.randomUUID()}` },
-  });
+  const client = createTransientAuthClient('registration');
   let requestedEmail = '';
   let verifiedEmail = '';
   let revision = 0;
@@ -145,37 +156,29 @@ export function createEmailRegistration() {
       requestedEmail = '';
       verifiedEmail = '';
     },
-    async sendCode(email: string) {
+    async sendCode(email: string, captchaToken: string) {
       const request = ++revision;
       verifiedEmail = '';
+      requestedEmail = '';
       const normalized = email.trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) || normalized.length > 254) {
+      if (!isValidRegistrationEmail(normalized)) {
         throw new Error('Enter a valid email address first.');
       }
-      // The first OTP creates a pending Auth identity; resends in this flow must
-      // not mistake that identity for a previously registered account.
-      if (requestedEmail !== normalized) {
-        requestedEmail = '';
-        const { data: exists, error: lookupError } = await client.rpc('registration_email_exists', { candidate_email: normalized });
-        if (lookupError) {
-          throw new Error(lookupError.code === 'PGRST202'
-            ? 'Registration is temporarily unavailable. The account lookup database migration must be applied.'
-            : `Could not check this email. Please try again. ${lookupError.message}`);
-        }
-        if (typeof exists !== 'boolean') throw new Error('Could not check this email. Please try again.');
-        if (request !== revision) throw new Error('Email changed. Request a new code.');
-        if (exists) throw new EmailAlreadyRegisteredError();
-      }
-      const { error } = await client.auth.signInWithOtp({ email: normalized, options: { shouldCreateUser: true } });
-      if (error) throw error;
-      if (request === revision) requestedEmail = normalized;
+      // Registration is NOT passwordless sign-in to an existing account. Never
+      // expose or persist the temporary credential; only mailbox proof unlocks setup.
+      const { data, error } = await client.auth.signUp({ email: normalized, password: `aA1!${crypto.randomUUID()}`,
+        options: { captchaToken: checkedCaptcha(captchaToken) } });
+      checkEmailRequest(error);
+      if (data?.session) throw new Error('Registration unavailable: email confirmation must be enabled.');
+      if (request !== revision) throw new Error('Email changed. Request a new code.');
+      requestedEmail = normalized;
     },
     async verifyCode(email: string, token: string) {
       const normalized = email.trim().toLowerCase();
       if (!requestedEmail || requestedEmail !== normalized) throw new Error('Request a code for this email first.');
       if (!/^\d{6,10}$/.test(token)) throw new Error('Enter the numeric code from your email.');
       const request = revision;
-      const { data, error } = await client.auth.verifyOtp({ email: normalized, token, type: 'email' });
+      const { data, error } = await client.auth.verifyOtp({ email: normalized, token, type: 'signup' });
       if (error) throw error;
       if (request !== revision || requestedEmail !== normalized) throw new Error('Email changed. Request a new code.');
       if (!data.session || !isConfirmedEmailUser(data.user) || data.user?.email?.toLowerCase() !== normalized) {
@@ -196,8 +199,17 @@ export function createEmailRegistration() {
       const { error } = await client.auth.updateUser({ password, data: { full_name: fullName } });
       if (error) throw error;
       if (request !== revision) throw new Error('Email changed. Request a new code.');
-      // Only after verified ownership and password setup may the main app sign in.
-      const data = await signInUser(normalized, password);
+      // Promote only the verified transient session, never replay a CAPTCHA in a
+      // second password grant. The persistent client must not see SIGNED_IN earlier.
+      const { data: { session } } = await client.auth.getSession();
+      if (request !== revision || !session || session.user.id !== user.id ||
+          !isConfirmedEmailUser(session.user) || session.user.email?.toLowerCase() !== normalized) {
+        throw new Error('Email verification expired. Sign in to continue.');
+      }
+      const { data, error: sessionError } = await getSupabaseClient()!.auth.setSession({
+        access_token: session.access_token, refresh_token: session.refresh_token,
+      });
+      if (sessionError || !data.session || !data.user) throw new Error('Password saved. Sign in to continue.');
       requestedEmail = '';
       verifiedEmail = '';
       return data;
@@ -219,16 +231,18 @@ export async function deleteUserAccount(): Promise<{ warning?: string }> {
   return {};
 }
 
-export async function signInUser(email: string, pass: string) {
+export async function signInUser(email: string, pass: string, captchaToken: string) {
   const client = getSupabaseClient();
   if (!client) throw new Error("Cloud backend is not configured for this build");
 
   const { data, error } = await client.auth.signInWithPassword({
     email,
     password: pass,
+    options: { captchaToken: checkedCaptcha(captchaToken) },
   });
 
-  if (error) throw error;
+  if (error) throw new Error(error.code === 'captcha_failed' ? 'Complete a fresh security check and retry.' :
+    'Could not sign in. Check your credentials or try again later.');
   if (!data.session || !isConfirmedEmailUser(data.user)) {
     const { error: signOutError } = await client.auth.signOut({ scope: 'local' });
     if (signOutError) throw new Error(`Email verification is required; could not clear the rejected session: ${signOutError.message}`);
@@ -263,25 +277,17 @@ export async function getCurrentUserSession() {
 // Supabase's Auth server rejects the request with "requested path is
 // invalid" — this is a Supabase project setting, not something fixable from
 // the app itself. See the README for the exact URL to add.
-export async function sendPasswordResetEmail(email: string): Promise<void> {
+export async function sendPasswordResetEmail(email: string, captchaToken: string): Promise<void> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Cloud backend is not configured for this build');
 
   // Native recovery uses a code entered in-app, not a https://localhost link.
   const redirectTo = Capacitor.isNativePlatform() ? undefined : getAuthRedirectUrl();
 
-  const { error } = await client.auth.resetPasswordForEmail(email, redirectTo ? { redirectTo } : undefined);
-  if (error) {
-    if (error.message?.toLowerCase().includes('requested path is invalid')) {
-      throw new Error(
-        redirectTo
-          ? `Supabase rejected the redirect URL "${redirectTo}". Add this exact URL to your Supabase project's ` +
-            `Authentication → URL Configuration → Redirect URLs list, then try again.`
-          : 'Supabase rejected password recovery. Check the project Site URL and Reset password email template, then try again.'
-      );
-    }
-    throw error;
-  }
+  const { error } = await client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+    ...(redirectTo ? { redirectTo } : {}), captchaToken: checkedCaptcha(captchaToken),
+  });
+  checkEmailRequest(error);
 }
 
 export async function verifyPasswordRecoveryCode(email: string, token: string): Promise<void> {
@@ -309,6 +315,43 @@ export async function updatePassword(newPassword: string): Promise<void> {
   await signOutUser();
 }
 
+export class TwoStepCodeRequiredError extends Error {
+  constructor() { super('Enter the 6-digit code from your authenticator app.'); }
+}
+
+/**
+ * Re-checks the current password (and authenticator code when two-step is on)
+ * on a fresh transient session, then changes the password and signs out
+ * everywhere. Signing in on the app's own client would replace its aal2
+ * session with an aal1 one and lock the account behind the two-step gate.
+ */
+export async function changeAccountPassword(email: string, currentPassword: string, newPassword: string, captchaToken: string, authenticatorCode = ''): Promise<void> {
+  if (!isStrongPassword(newPassword)) throw new Error('Complete all password requirements.');
+  const client = createTransientAuthClient('reauth');
+  const { data, error } = await client.auth.signInWithPassword({
+    email, password: currentPassword, options: { captchaToken: checkedCaptcha(captchaToken) },
+  });
+  if (error || !data.session) {
+    throw new Error(error?.code === 'captcha_failed' ? 'Complete a fresh security check and retry.' : 'Current password is incorrect, or sign-in is unavailable right now.');
+  }
+  try {
+    if (sessionNeedsTwoStep(data.session)) {
+      const code = normalizeTotpCode(authenticatorCode);
+      if (!isTotpCode(code)) throw new TwoStepCodeRequiredError();
+      const factorId = data.session.user.factors?.find(factor => factor.factor_type === 'totp' && factor.status === 'verified')?.id;
+      if (!factorId) throw twoStepError(null);
+      const { error: verifyError } = await client.auth.mfa.challengeAndVerify({ factorId, code });
+      if (verifyError) throw twoStepError(verifyError);
+    }
+    const { error: updateError } = await client.auth.updateUser({ password: newPassword });
+    if (updateError) throw updateError;
+  } catch (reason) {
+    await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    throw reason;
+  }
+  await signOutUser();
+}
+
 // Subscribes to Supabase auth state changes (e.g. to detect password-recovery
 // redirects). Returns an unsubscribe function.
 export function subscribeToAuthChanges(
@@ -319,6 +362,106 @@ export function subscribeToAuthChanges(
 
   const { data } = client.auth.onAuthStateChange(callback);
   return () => data.subscription.unsubscribe();
+}
+
+// ===============================================
+// TWO-STEP VERIFICATION (authenticator app / TOTP)
+// ===============================================
+// Opt-in. Once a factor is verified, RLS (public.mfa_satisfied in
+// supabase_mfa.sql) rejects every financial read/write until the session is
+// upgraded to aal2, so these helpers are a UX layer over a server-side rule.
+// Never log or persist the enrolment secret.
+
+export interface TotpEnrollment { factorId: string; qrCode: string; secret: string; uri: string }
+
+function mfaClient() {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Cloud backend is not configured for this build');
+  return client.auth.mfa;
+}
+
+function twoStepError(error: { code?: string; status?: number } | null | undefined): Error {
+  return new Error(twoStepErrorMessage(error));
+}
+
+async function listTwoStepFactors() {
+  const { data, error } = await mfaClient().listFactors();
+  if (error || !data) throw twoStepError(error);
+  return data;
+}
+
+async function verifiedTotpFactorId(): Promise<string> {
+  const factorId = (await listTwoStepFactors()).totp[0]?.id;
+  if (!factorId) throw new Error('Two-step verification is not set up for this account.');
+  return factorId;
+}
+
+export async function getTwoStepStatus(): Promise<{ enabled: boolean }> {
+  return { enabled: (await listTwoStepFactors()).totp.length > 0 };
+}
+
+export async function startTotpEnrollment(): Promise<TotpEnrollment> {
+  const mfa = mfaClient();
+  const factors = await listTwoStepFactors();
+  if (factors.totp.length) throw new Error('Two-step verification is already on.');
+  // An abandoned setup leaves an unverified factor whose friendly name would conflict.
+  for (const stale of factors.all.filter(factor => factor.factor_type === 'totp' && factor.status !== 'verified')) {
+    const { error } = await mfa.unenroll({ factorId: stale.id });
+    if (error) throw twoStepError(error);
+  }
+  const { data, error } = await mfa.enroll({ factorType: 'totp', issuer: 'MINARTH', friendlyName: 'Authenticator app' });
+  if (error || !data) throw twoStepError(error);
+  return { factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret, uri: data.totp.uri };
+}
+
+/** Confirms a new factor; the session is upgraded to aal2 and MFA_CHALLENGE_VERIFIED is emitted. */
+export async function confirmTotpEnrollment(factorId: string, code: string): Promise<void> {
+  const normalized = normalizeTotpCode(code);
+  if (!isTotpCode(normalized)) throw new Error('Enter the 6-digit code from your authenticator app.');
+  const { error } = await mfaClient().challengeAndVerify({ factorId, code: normalized });
+  if (error) throw twoStepError(error);
+}
+
+export async function cancelTotpEnrollment(factorId: string): Promise<void> {
+  const { error } = await mfaClient().unenroll({ factorId });
+  if (error) throw twoStepError(error);
+}
+
+/** Upgrades the current session to aal2 with the account's authenticator code. */
+export async function verifyTwoStepCode(code: string) {
+  const normalized = normalizeTotpCode(code);
+  if (!isTotpCode(normalized)) throw new Error('Enter the 6-digit code from your authenticator app.');
+  const { data, error } = await mfaClient().challengeAndVerify({ factorId: await verifiedTotpFactorId(), code: normalized });
+  if (error || !data) throw twoStepError(error);
+  return data.user;
+}
+
+/** Auth requires an aal2 session to remove a verified factor, so the code is checked first. */
+export async function disableTwoStep(code: string): Promise<void> {
+  const factorId = await verifiedTotpFactorId();
+  const normalized = normalizeTotpCode(code);
+  if (!isTotpCode(normalized)) throw new Error('Enter the 6-digit code from your authenticator app.');
+  const mfa = mfaClient();
+  const { error: verifyError } = await mfa.challengeAndVerify({ factorId, code: normalized });
+  if (verifyError) throw twoStepError(verifyError);
+  const { error } = await mfa.unenroll({ factorId });
+  if (error) throw twoStepError(error);
+}
+
+/** Abandons a half-finished (aal1) sign-in on this device only. */
+export async function cancelTwoStepSignIn(): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  const { error } = await client.auth.signOut({ scope: 'local' });
+  if (error) throw new Error('Could not sign out. Check your connection and try again.');
+}
+
+/** Takes the auth lock: never await this inside an onAuthStateChange callback. */
+export async function isTwoStepPending(): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+  const { data } = await client.auth.getSession();
+  return sessionNeedsTwoStep(data.session);
 }
 
 // ===============================================

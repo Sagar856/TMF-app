@@ -5,6 +5,27 @@ export interface ProfileCrop {
   rotation: number;
 }
 
+export interface CropPoint { x: number; y: number }
+export const centeredCrop: ProfileCrop = { zoom: 1, x: 50, y: 50, rotation: 0 };
+
+// Points are relative to the centre, in units of one displayed crop width.
+export function moveProfileCrop(image: Pick<HTMLImageElement, 'naturalWidth' | 'naturalHeight'>,
+  crop: ProfileCrop, from: CropPoint, to: CropPoint, factor = 1): ProfileCrop {
+  const sideways = crop.rotation % 180 !== 0;
+  const width = sideways ? image.naturalHeight : image.naturalWidth;
+  const height = sideways ? image.naturalWidth : image.naturalHeight;
+  const side = Math.min(width, height);
+  const zoom = Math.min(3, Math.max(1, crop.zoom * factor));
+  const shift = (size: number, position: number, start: number, end: number) => {
+    const excess = size / side * zoom - 1;
+    if (excess <= 0) return 50;
+    const offset = (size / side * crop.zoom - 1) * (0.5 - position / 100);
+    const next = end + (offset - start) * (zoom / crop.zoom);
+    return Math.max(0, Math.min(100, 100 * (0.5 - next / excess)));
+  };
+  return { ...crop, zoom, x: shift(width, crop.x, from.x, to.x), y: shift(height, crop.y, from.y, to.y) };
+}
+
 export function validateProfilePhoto(file: File): void {
   if (!file.type.startsWith('image/')) throw new Error('Please choose an image file.');
   if (file.size > 5 * 1024 * 1024) throw new Error('File size exceeds the 5MB limit.');

@@ -45,6 +45,7 @@ import { PasscodeSetupModal } from './PasscodeSetupModal';
 import { PermissionDisclosureModal, type PermissionDisclosure } from './PermissionDisclosureModal';
 import { BrokerPortfoliosSection } from './settings/BrokerPortfoliosSection';
 import { AccountPasswordSettings, ProfileSettings } from './settings/ProfileSettings';
+import { TwoStepSettings } from './settings/TwoStepSettings';
 import { ColorPalettePicker } from './settings/ColorPalettePicker';
 import { AssistantSettingsSection, type AssistantSettingsProps } from './AssistantSettingsSection';
 import { getCurrencyLocale } from '../utils/money';
@@ -826,13 +827,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               )}
 
               <SettingRow
-                label="“Add transaction?” push alerts"
-                description="Post a notification the moment an unlogged debit or credit is detected."
+                label="Device notifications"
+                description="Allow payment prompts, reminders and budget alerts on this device."
                 htmlFor="sw-push-alerts"
               >
                 <SettingSwitch
                   id="sw-push-alerts"
-                  label="Add transaction push alerts"
+                  label="Device notifications"
                   checked={settings.notificationsEnabled}
                   busy={requestingNotificationPermission}
                   onChange={(v) => void handleTogglePushAlerts(v)}
@@ -841,6 +842,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {notificationPermissionError && (
                 <p role="alert" className="py-2 text-[11px] text-red-600 dark:text-red-400">{notificationPermissionError}</p>
               )}
+
+              <SettingRow label="Daily transaction review" htmlFor="sw-daily-review"
+                description="Remind me at 9 PM local time to review or add today's transactions. On the web, keep MINARTH open.">
+                <SettingSwitch id="sw-daily-review" label="Daily transaction review"
+                  checked={settings.dailyReviewReminder !== false} disabled={!settings.notificationsEnabled}
+                  onChange={v => update({ dailyReviewReminder: v })} />
+              </SettingRow>
 
               <SettingRow
                 label="Budget threshold alerts"
@@ -863,6 +871,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div hidden={selectedGroup !== 'privacy'}>
             <div className="space-y-5">
             {isAuthenticated && <AccountPasswordSettings email={authUserEmail || ''} />}
+            {isAuthenticated && <TwoStepSettings />}
             <SettingSection id="settings-security" title="Security & Privacy" icon={Lock}>
               <SettingRow label="Mask balances by default" description="Hide net worth and totals until you tap the eye icon." htmlFor="sw-mask-balances">
                 <SettingSwitch id="sw-mask-balances" label="Mask balances by default" checked={settings.defaultNetWorthMasked !== false} onChange={v => update({ defaultNetWorthMasked: v })} />

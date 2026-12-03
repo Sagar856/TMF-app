@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import { 
   LayoutDashboard, 
   ReceiptText, 
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { DownloadAppCard } from './DownloadAppCard';
 import { BrandMark } from './BrandMark';
+import { NAV_PILL_SPRING, navIconMotion } from './navMotion';
 
 interface SidebarProps {
   activeTab: string;
@@ -40,6 +42,46 @@ export const Sidebar: React.FC<SidebarProps> = ({
     ...(isAdmin ? [{ id: 'admin', label: 'Admin', icon: ShieldCheck, section: 'System' }] : []),
   ];
 
+  const renderItem = (item: typeof navItems[number]) => {
+    const Icon = item.icon;
+    const isActive = activeTab === item.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        id={`sidebar-btn-${item.id}`}
+        onClick={() => setActiveTab(item.id)}
+        aria-current={isActive ? 'page' : undefined}
+        className={`group relative isolate w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-all nav-lift cursor-pointer ${
+          isActive
+            ? 'text-white dark:text-black font-semibold -translate-y-0.5'
+            : 'text-slate-600 dark:text-[#888] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-graphite'
+        }`}
+      >
+        <div className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${
+          isActive ? 'bg-red-600 scale-100' : 'bg-transparent scale-0'
+        }`} />
+        <motion.span className="inline-flex" {...navIconMotion(isActive, 1.08)}>
+          <Icon className={`w-4 h-4 transition-transform duration-200 ${isActive ? 'text-white dark:text-black' : 'text-slate-500 dark:text-[#888] group-hover:translate-x-0.5'}`} />
+        </motion.span>
+        <span className="flex-1 text-left">{item.label}</span>
+        {item.id === 'loans' && pendingEmiCount > 0 && (
+          <span className="px-1.5 py-0.5 bg-red-600 text-white font-mono text-[9px] font-bold rounded-full">
+            {pendingEmiCount}
+          </span>
+        )}
+        {isActive && (
+          <motion.span
+            layoutId="activeSidebarTabPill"
+            aria-hidden="true"
+            className="sidebar-nav-pill absolute inset-0 -z-10 rounded-lg bg-slate-900 dark:bg-white shadow-md"
+            transition={NAV_PILL_SPRING}
+          />
+        )}
+      </button>
+    );
+  };
+
   return (
     <nav aria-label="Primary navigation" className="w-[240px] bg-carbon border-r border-nothing flex flex-col p-5 shrink-0 h-full select-none">
       {/* Brand Logo Header */}
@@ -56,61 +98,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Navigation Sections */}
       <div className="flex flex-col gap-1.5 flex-1 overflow-y-auto">
         <div className="text-[9px] text-slate-400 dark:text-[#555] uppercase tracking-[0.25em] font-mono mb-2 px-3">Main Navigation</div>
-        {navItems.filter(item => item.section === 'Main').map(item => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              id={`sidebar-btn-${item.id}`}
-              onClick={() => setActiveTab(item.id)}
-              aria-current={isActive ? 'page' : undefined}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-all nav-lift cursor-pointer ${
-                isActive
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-black font-semibold shadow-md -translate-y-0.5'
-                  : 'text-slate-600 dark:text-[#888] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-graphite'
-              }`}
-            >
-              <div className={`w-1.5 h-1.5 rounded-full transition-colors ${
-                isActive ? 'bg-red-600' : 'bg-transparent'
-              }`} />
-              <Icon className={`w-4 h-4 ${isActive ? 'text-white dark:text-black' : 'text-slate-500 dark:text-[#888]'}`} />
-              <span className="flex-1 text-left">{item.label}</span>
-              {item.id === 'loans' && pendingEmiCount > 0 && (
-                <span className="px-1.5 py-0.5 bg-red-600 text-white font-mono text-[9px] font-bold rounded-full">
-                  {pendingEmiCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        {navItems.filter(item => item.section === 'Main').map(renderItem)}
 
         <div className="text-[9px] text-slate-400 dark:text-[#555] uppercase tracking-[0.25em] font-mono mt-6 mb-2 px-3">System Controls</div>
-        {navItems.filter(item => item.section === 'System').map(item => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              id={`sidebar-btn-${item.id}`}
-              onClick={() => setActiveTab(item.id)}
-              aria-current={isActive ? 'page' : undefined}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-all nav-lift cursor-pointer ${
-                isActive
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-black font-semibold shadow-md -translate-y-0.5'
-                  : 'text-slate-600 dark:text-[#888] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-graphite'
-              }`}
-            >
-              <div className={`w-1.5 h-1.5 rounded-full transition-colors ${
-                isActive ? 'bg-red-600' : 'bg-transparent'
-              }`} />
-              <Icon className={`w-4 h-4 ${isActive ? 'text-white dark:text-black' : 'text-slate-500 dark:text-[#888]'}`} />
-              <span className="flex-1 text-left">{item.label}</span>
-            </button>
-          );
-        })}
+        {navItems.filter(item => item.section === 'System').map(renderItem)}
       </div>
 
       {/* Footer System Status Widget */}

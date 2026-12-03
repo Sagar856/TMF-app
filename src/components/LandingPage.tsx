@@ -6,28 +6,35 @@ import { AuthModal } from './AuthModal';
 import { HeroScene } from './landing/HeroScene';
 import { FeatureShowcase } from './landing/FeatureShowcase';
 import { CapabilityMarquee, FeatureBento } from './landing/FeatureBento';
-import { cssVars, magneticHandlers, useLandingMotion, useReveal } from './landing/landingMotion';
+import { cssVars, magneticHandlers, SIDE_DEPTH_PX, sideFit, useLandingMotion, useReveal } from './landing/landingMotion';
 import { prefersReducedMotion, useReducedMotion } from '../hooks/useReducedMotion';
 import './LandingPage.css';
 
 type Props = {
-  mode: 'login' | 'register' | 'set_new_password' | null;
+  mode: 'login' | 'register' | 'mfa' | 'set_new_password' | null;
   onModeChange: (mode: 'login' | 'register' | null) => void;
   onSuccess: React.ComponentProps<typeof AuthModal>['onSuccess'];
 };
 type FormMode = NonNullable<Props['mode']>;
 type Layout = 'side' | 'sheet';
 /** Where the form was launched from: the pressed control's centre and the page row it should pivot around. */
-type Launch = { id: number; x: number; y: number; originY: number; layout: Layout };
+type Launch = { id: number; x: number; y: number; originY: number; top: number };
 
 // Long enough for the form's exit animation (about 0.45s) and the page's return slide to settle.
 const EXIT_MS = 520;
 const HEADLINE = [['Clarity', 'for'], ['your', 'money.']];
+const SIDE_TILT_DEG = 10;
 
-/** Phones and the Android app slide the page down and open a full-screen sheet; wide screens use a side drawer. */
+/** Android and narrow viewports use the top panel, leaving the introduction visible below. */
 function detectLayout(): Layout {
   if (typeof window === 'undefined') return 'side';
   return Capacitor.isNativePlatform() || window.matchMedia?.('(max-width: 759px)').matches ? 'sheet' : 'side';
+}
+
+function measureSideFit(tilt: number) {
+  if (typeof document === 'undefined') return .6;
+  const html = document.documentElement;
+  return sideFit(html.clientWidth || window.innerWidth, parseFloat(getComputedStyle(html).fontSize) || 16, tilt);
 }
 
 // Section jumps should not add an unmanaged history entry underneath an auth dialog.
@@ -45,7 +52,9 @@ export default function LandingPage({ mode, onModeChange, onSuccess }: Props) {
   const [paused, setPaused] = useState(false);
   const [held, setHeld] = useState<FormMode | null>(mode);
   const [launch, setLaunch] = useState<Launch | null>(null);
-  const [defaultLayout] = useState(detectLayout);
+  const [layout, setLayout] = useState(detectLayout);
+  const tilt = reduced ? 0 : SIDE_TILT_DEG;
+  const [fit, setFit] = useState(.6);
   const root = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
 
@@ -55,7 +64,18 @@ export default function LandingPage({ mode, onModeChange, onSuccess }: Props) {
   const phase = mode ? 'open' : closing ? 'closing' : 'idle';
   const shown = mode ?? (closing ? held : null);
   const showLanding = mode !== 'set_new_password';
-  const layout = launch?.layout ?? defaultLayout;
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 759px)');
+    const resize = () => setLayout(detectLayout());
+    const refit = () => setFit(measureSideFit(tilt));
+    refit();
+    query.addEventListener('change', resize);
+    window.addEventListener('resize', refit);
+    return () => {
+      query.removeEventListener('change', resize);
+      window.removeEventListener('resize', refit);
+    };
+  }, [tilt]);
 
   useEffect(() => {
     if (mode || held === null) return;
@@ -71,7 +91,7 @@ export default function LandingPage({ mode, onModeChange, onSuccess }: Props) {
     const box = button.getBoundingClientRect();
     setLaunch(previous => ({
       id: (previous?.id ?? 0) + 1, x: box.left + box.width / 2, y: box.top + box.height / 2,
-      originY: window.scrollY + window.innerHeight / 2, layout: detectLayout(),
+      originY: window.scrollY + window.innerHeight / 2, top: window.scrollY,
     }));
     onModeChange(next);
   };
@@ -84,7 +104,10 @@ export default function LandingPage({ mode, onModeChange, onSuccess }: Props) {
 
   return (
     <div className="lp-root" data-auth={phase} data-layout={layout}
-      style={launch ? cssVars({ '--lp-origin-y': `${launch.originY}px` }) : undefined}>
+      style={cssVars({
+        '--lp-fit': fit, '--lp-tilt': `${tilt}deg`, '--lp-depth': `${SIDE_DEPTH_PX}px`,
+        ...(launch ? { '--lp-origin-y': `${launch.originY}px`, '--lp-top': `${launch.top}px` } : {}),
+      })}>
     {showLanding && <div className="lp" ref={root} inert={phase === 'open'} data-paused={paused || phase === 'open'}>
       <a className="skip-link" href="#welcome-main" onClick={jumpToSection}>Skip to overview</a>
       <header className="lp-header">
@@ -161,7 +184,7 @@ export default function LandingPage({ mode, onModeChange, onSuccess }: Props) {
       </main>
       <footer className="lp-wrap lp-footer"><span><Globe2 size={14}/> MINARTH &nbsp;/&nbsp; Personal finance</span><a href="./privacy.html">Privacy policy</a></footer>
     </div>}
-    {shown && <AuthModal key={launch?.id ?? 0} initialMode={shown} canClose={shown !== 'set_new_password'}
+    {shown && <AuthModal key={`${launch?.id ?? 0}:${shown}`} initialMode={shown} canClose={shown !== 'set_new_password'}
       closing={phase === 'closing'} layout={layout} solo={!showLanding} origin={launch ? { x: launch.x, y: launch.y } : undefined}
       onClose={() => onModeChange(null)} onSuccess={onSuccess} />}
     </div>

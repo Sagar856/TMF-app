@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drawProfileCrop, validateProfilePhoto } from './profilePhoto';
+import { centeredCrop, drawProfileCrop, moveProfileCrop, validateProfilePhoto } from './profilePhoto';
+
+test('drag and anchored zoom keep the image in frame, including after rotation', () => {
+  const image = { naturalWidth: 400, naturalHeight: 200 };
+  const center = { x: 0, y: 0 };
+  const edge = { x: 0.5, y: 0.5 };
+  const drag = moveProfileCrop(image, centeredCrop, center, edge);
+  assert.deepEqual([drag.x, drag.y], [0, 50]);
+  const zoom = moveProfileCrop(image, centeredCrop, edge, edge, 2);
+  assert.ok(Math.abs(zoom.x - 200 / 3) < 1e-8);
+  assert.equal(zoom.y, 100);
+  const rotated = moveProfileCrop(image, { ...centeredCrop, rotation: 90 }, center, edge, 0.1);
+  assert.deepEqual([rotated.zoom, rotated.x, rotated.y], [1, 50, 0]);
+  assert.equal(moveProfileCrop(image, zoom, center, center, 20).zoom, 3);
+});
 
 test('profile crop covers the square and positions the rotated image', () => {
   const translations: number[][] = [];

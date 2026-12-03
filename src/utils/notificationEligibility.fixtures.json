@@ -28,5 +28,22 @@
   {"packageName":"com.google.android.gm","title":"Someone else","text":"INR 500 debited from your account","accepted":false},
   {"packageName":"com.google.android.gm","title":"ICICI Bank","text":"Credit card statement payment due INR 5000","accepted":false},
   {"packageName":"com.phonepe.app","title":"New message received","text":"Rahul sent you a reminder to pay Rs 500","accepted":false},
-  {"packageName":"com.google.android.apps.messaging","title":"VM-SBIINB","text":"Rs 500 withdrawn at ATM from card XX1234","accepted":true}
+  {"packageName":"com.google.android.apps.messaging","title":"VM-SBIINB","text":"Rs 500 withdrawn at ATM from card XX1234","accepted":true},
+  {"packageName":"com.google.android.apps.messaging","title":"AD-PUNBNK-S","text":"A/c X0042 debited INR 270.00 Dt 05-10-26 19:12:34 to Sample spoon re thru UPI:000000123456.Bal INR 310.75 Not u?Fwd this SMS to 0000000000 to block UPI.-PNB","accepted":true},
+  {"packageName":"com.google.android.apps.nbu.paisa.user","title":"Paid ₹270 to Sample spoon re","text":"UPI transaction ID: 000000123456","accepted":true},
+  {"packageName":"com.phonepe.app","title":"Payment successful","text":"You paid ₹270 to Sample spoon re","accepted":true},
+  {"packageName":"net.one97.paytm","title":"Money received","text":"₹270 received from Sample Payer via UPI","accepted":true},
+  {"packageName":"in.amazon.mShop.android.shopping","title":"Amazon Pay","text":"Sent ₹270 to Sample spoon re via UPI","accepted":true},
+  {"packageName":"money.super.payments","title":"Sample Payer sent you ₹270","text":"UPI Ref No. 000000123456","accepted":true},
+  {"packageName":"in.org.npci.upiapp","title":"BHIM","text":"₹270 paid to Sample spoon re","accepted":true},
+  {"packageName":"in.amazon.mShop.android.shopping","title":"Order update","text":"We received your order for ₹270 paid with Amazon Pay","accepted":false},
+  {"packageName":"in.amazon.mShop.android.shopping","title":"Update","text":"You received ₹270","accepted":false},
+  {"packageName":"com.example.upi","title":"UPI payment successful","text":"You paid ₹270 to Sample Store","accepted":false},
+  {"packageName":"com.phonepe.app","title":"Money request received","text":"Sample Payer requested you to pay ₹270","accepted":false},
+  {"packageName":"com.google.android.apps.messaging","title":"VM-PNBSMS-S","text":"Payment unsuccessful. INR 270 was not debited from A/c X0042.-PNB","accepted":false},
+  {"packageName":"money.super.payments","title":"Payment failed","text":"₹270 not sent to Sample Store","accepted":false},
+  {"packageName":"in.amazon.mShop.android.shopping","title":"Amazon Pay UPI offer","text":"Pay ₹270 and earn cashback","accepted":false},
+  {"packageName":"com.naviapp","title":"UPI","text":"Payment of ₹42 to Example Books was successful","accepted":true},
+  {"packageName":"com.phonepe.app","title":"Request received","text":"Pay ₹42 to Example Books","accepted":false},
+  {"packageName":"net.one97.paytm","title":"UPI payment","text":"₹42 could not be sent to Example Books","accepted":false}
 ]

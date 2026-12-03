@@ -1,8 +1,7 @@
-import type { Category, ParsedNotification, Transaction } from '../types/finance';
+import type { Transaction } from '../types/finance';
 import type { AssistantCategoryReview } from './assistantCategory';
 import { protectAssistantText } from './assistantPrivacy';
 import { isTransaction } from './backup';
-import { isCashWithdrawalNotification, matchNotificationCategoryText } from './paymentTransaction';
 import { safeGetItem, safeGetJson, safeSetItem } from './storage';
 
 export const CATEGORY_JOBS_CHANGED = 'tmf-category-jobs-changed';
@@ -17,12 +16,6 @@ export interface NotificationCategoryJob {
 }
 
 const keyFor = (owner: string, id: string) => `${PREFIX}${encodeURIComponent(owner)}:${encodeURIComponent(id)}`;
-
-export function notificationCategoryReviewText(notification: ParsedNotification, categories: Category[]): string | undefined {
-  if (isCashWithdrawalNotification(notification)) return undefined;
-  const text = notification.categoryOverride?.trim() || notification.description?.trim();
-  return text && matchNotificationCategoryText(text, notification.type, categories).status !== 'match' ? text : undefined;
-}
 
 export function readCategoryJobs(owner: string): NotificationCategoryJob[] {
   const prefix = `${PREFIX}${encodeURIComponent(owner)}:`;

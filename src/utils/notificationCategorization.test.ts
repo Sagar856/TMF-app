@@ -1,15 +1,21 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Category, ParsedNotification } from '../types/finance';
-import { categorizeNotification } from '../services/notificationCategorization';
+import { prepareNotificationAdd } from '../services/notificationCategorization';
 import { applyNotificationCategoryOverride } from './paymentTransaction';
 import { suggestCategoryForTitle } from '../services/notification/CategoryClassifier';
 import { notificationCategoryConfirmation } from './notificationCategoryFeedback';
-import { notificationCategoryReviewText } from './notificationCategoryJobs';
+import { INITIAL_CATEGORIES } from '../data/initialData';
 
-async function assertDeferred(input: ParsedNotification, available: Category[]) {
-  assert.deepEqual(await categorizeNotification(input, available), input);
-  assert.ok(notificationCategoryReviewText(input, available));
+function categorizeNotification(input: ParsedNotification, available: Category[]) {
+  return prepareNotificationAdd(input, [], available).categorized;
+}
+
+function assertDeferred(input: ParsedNotification, available: Category[]) {
+  const result = prepareNotificationAdd(input, [], available);
+  assert.deepEqual(result.categorized, input);
+  assert.equal(result.categoryReviewText, input.categoryOverride?.trim() || input.description?.trim());
+  assert.equal(result.transaction.categoryOrigin, 'eligible');
 }
 
 const categories: Category[] = [
@@ -22,7 +28,7 @@ const categories: Category[] = [
 const notification: ParsedNotification = {
   id: 'native_category', amount: 125, type: 'debit', date: '2026-11-26', time: '12:00',
   payeeOrPayer: 'Private merchant', rawText: 'Private original SMS', category: 'Food & Dining', subcategory: 'Restaurants',
-  status: 'pending', appSource: 'Other UPI', confidenceScore: 1, requiresManualVerification: false,
+  status: 'pending', appSource: 'Other UPI', categoryType: 'Expense', confidenceScore: 1, requiresManualVerification: false,
 };
 const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 before(() => Object.defineProperty(globalThis, 'localStorage', {
@@ -79,6 +85,22 @@ test('Category takes priority over Description; Description precedes the origina
   await assertDeferred({ ...notification, categoryOverride: 'lunch and petrol' }, categories);
   await assertDeferred({ ...notification, type: 'credit', categoryOverride: 'lunch' }, categories);
   await assertDeferred({ ...notification, categoryOverride: 'lunch' }, categories.filter(category => category.id !== 'food'));
+});
+
+test('specific merchant/topic phrases match immediately; independently conflicting evidence still defers', () => {
+  for (const [text, category, subcategory] of [
+    ['food delivery', 'Food & Dining', 'Delivery'],
+    ['Amazon Prime', 'Subscriptions', 'Streaming'],
+    ['metro ticket', 'Transport & Fuel', 'Public Transport'],
+    ['paid mobile recharge', 'Bills & Utilities', 'Mobile Recharge'],
+  ]) {
+    const result = prepareNotificationAdd({ ...notification, description: text }, [], INITIAL_CATEGORIES);
+    assert.equal(result.categoryReviewText, undefined, text);
+    assert.equal(result.transaction.category, category);
+    assert.equal(result.transaction.subcategory, subcategory);
+  }
+  assertDeferred({ ...notification, categoryOverride: 'Amazon Prime and Amazon' }, INITIAL_CATEGORIES);
+  assertDeferred({ ...notification, categoryOverride: 'food delivery and dinner' }, INITIAL_CATEGORIES);
 });
 
 test('unclear notification text does not invoke MINA or delay saving', async () => {

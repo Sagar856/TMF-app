@@ -158,9 +158,7 @@ export const BudgetThresholdMonitor: React.FC<BudgetThresholdMonitorProps> = ({
   const overallUtilization = totalBudgetTracked > 0 ? (totalSpentTracked / totalBudgetTracked) * 100 : 0;
 
   // Categories to display based on tab
-  const displayedCategories = filterMode === 'alerts' && alertCategories.length > 0 
-    ? alertCategories 
-    : categoryThresholds;
+  const displayedCategories = filterMode === 'alerts' ? alertCategories : categoryThresholds;
 
   const hasAlerts = alertCategories.length > 0;
 
@@ -188,7 +186,7 @@ export const BudgetThresholdMonitor: React.FC<BudgetThresholdMonitorProps> = ({
         >
           <div 
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border shadow-inner transition-colors ${
-              hasAlerts
+              !categoryThresholds.length ? 'Set a monthly limit on an expense category to start monitoring it.' : hasAlerts
                 ? 'bg-red-950/80 border-red-500 text-red-400 animate-pulse'
                 : effectiveState.isFocused
                 ? 'bg-emerald-950/90 border-emerald-500 text-emerald-400'
@@ -223,6 +221,8 @@ export const BudgetThresholdMonitor: React.FC<BudgetThresholdMonitorProps> = ({
                   <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping shrink-0" />
                   <span>{alertCategories.length} {alertCategories.length === 1 ? 'CATEGORY' : 'CATEGORIES'} EXCEEDED &gt; 80%</span>
                 </span>
+              ) : !categoryThresholds.length ? (
+                <span className="text-[10px] text-content-3">No limits set</span>
               ) : (
                 <span className="px-2 py-0.5 bg-emerald-950/80 border border-emerald-700/60 text-emerald-400 text-[9px] sm:text-[10px] font-bold rounded-full flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
@@ -261,7 +261,7 @@ export const BudgetThresholdMonitor: React.FC<BudgetThresholdMonitorProps> = ({
               title="Configure Categories & Budget Limits"
             >
               <Sliders className="w-3 h-3 text-[#aaa]" />
-              <span className="hidden sm:inline">SET LIMITS</span>
+              <span>Set limits</span>
             </button>
           )}
 
@@ -289,14 +289,7 @@ export const BudgetThresholdMonitor: React.FC<BudgetThresholdMonitorProps> = ({
       <div style={effectiveState.bodyStyle} className="will-change-[height,opacity,transform]">
         <div ref={handleContentRef} className="p-4 sm:p-5 space-y-4">
           {/* Summary Metric Ribbon */}
-          <div className="finance-budget-summary grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-            <div className="bg-black/50 border border-[#222] p-2.5 sm:p-3 rounded-xl">
-              <div className="text-[9px] text-[#777] uppercase font-bold">Tracked Budget</div>
-              <div className="text-sm sm:text-base font-bold text-white mt-0.5">
-                {currencySymbol}{formatAmount(totalBudgetTracked)}
-              </div>
-            </div>
-
+          {categoryThresholds.length > 0 && <div className="finance-budget-summary grid grid-cols-2 gap-2 sm:gap-3">
             <div className="bg-black/50 border border-[#222] p-2.5 sm:p-3 rounded-xl">
               <div className="text-[9px] text-[#777] uppercase font-bold">Month Spend</div>
               <div className="text-sm sm:text-base font-bold text-white mt-0.5">
@@ -313,13 +306,7 @@ export const BudgetThresholdMonitor: React.FC<BudgetThresholdMonitorProps> = ({
               </div>
             </div>
 
-            <div className="bg-black/50 border border-[#222] p-2.5 sm:p-3 rounded-xl">
-              <div className="text-[9px] text-[#777] uppercase font-bold">Active Alerts</div>
-              <div className={`text-sm sm:text-base font-bold mt-0.5 ${hasAlerts ? 'text-red-400' : 'text-emerald-400'}`}>
-                {alertCategories.length} / {categoryThresholds.length}
-              </div>
-            </div>
-          </div>
+          </div>}
 
           {/* Filter Tabs if there are multiple categories */}
           {categoryThresholds.length > 0 && (
@@ -364,9 +351,9 @@ export const BudgetThresholdMonitor: React.FC<BudgetThresholdMonitorProps> = ({
           {displayedCategories.length === 0 ? (
             <div className="p-6 bg-black/40 border border-[#222] rounded-xl text-center space-y-2">
               <ShieldCheck className="w-8 h-8 text-emerald-400 mx-auto" />
-              <div className="text-xs font-bold text-white">No categories exceed the 80% threshold</div>
+              <div className="text-xs font-bold text-white">{categoryThresholds.length ? 'No categories have reached 80%' : 'Set your first budget'}</div>
               <p className="text-[11px] text-[#777]">
-                All expense categories in {formatMonthLabel(selectedMonth)} are well within safe budget boundaries.
+                {categoryThresholds.length ? `Your monitored categories are below the alert threshold for ${formatMonthLabel(selectedMonth)}.` : 'Choose Set limits to add a monthly budget to an expense category.'}
               </p>
             </div>
           ) : (

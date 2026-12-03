@@ -8,6 +8,9 @@ import type { Category, Transaction } from '../types/finance';
 import type { useAssistantCategorization } from '../hooks/useAssistantCategorization';
 import { enqueueCategoryJob, finishCategoryJob, readCategoryJobs, writeCategoryJob } from './notificationCategoryJobs';
 import { AssistantRuntime } from '../services/assistantRuntime';
+import { prepareNotificationAdd } from '../services/notificationCategorization';
+import { parseNotification } from '../services/notification/ParserManager';
+import { INITIAL_CATEGORIES } from '../data/initialData';
 
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -145,6 +148,33 @@ test('post-save job uses the explicit reply, preserves payment fields and comple
   assert.equal(restarted.prompts.length, 0);
   assert.equal(restarted.updates.length, 0);
   restarted.close();
+});
+
+test('only an unresolved Add enters Pending review after financial hydration, not the accepted merchant or matched replies', async () => {
+  const parsed = parseNotification('HDFC Bank\nRs 125 debited from a/c XX4411 to Uber ref 12345678', null, [], [], false)!.parsed;
+  const replies = [{}, { categoryOverride: 'dinner', description: 'Uber' }, { description: 'Lunch with friends' },
+    { categoryOverride: 'uber and petrol' }];
+  const h = harness();
+  h.options.categories = INITIAL_CATEGORIES;
+  h.options.transactions = replies.map((reply, i) => {
+    const result = prepareNotificationAdd({ ...parsed, id: `native_reply_${i}`, ...reply }, [], INITIAL_CATEGORIES);
+    if (result.categoryReviewText) enqueueCategoryJob('owner', result.transaction, result.categoryReviewText);
+    // Supabase's nullable note field is absent from the pre-sync local job.
+    return JSON.parse(JSON.stringify({ ...result.transaction, syncRevision: 1, note: null }));
+  });
+  const transportIndex = INITIAL_CATEGORIES.filter(category => category.type === 'expense')
+    .findIndex(category => category.name === 'Transport & Fuel');
+  // An ambiguous reply isn't resolved by MINA repeating the parser's cab suggestion.
+  h.setGenerate(async () => JSON.stringify({ categoryId: `c${transportIndex}`, subcategory: 'Cab Services', uncertain: false }));
+  const result = await h.settle();
+  assert.deepEqual(readCategoryJobs('owner').map(job => [job.before.id, job.status]), [['tx_native_reply_3', 'review']]);
+  assert.equal(h.prompts.length, 1);
+  assert.match(h.prompts[0], /Description: uber and petrol/);
+  assert.equal(result.reviews.length, 1);
+  assert.equal(result.reviews[0].manualOnly, true);
+  assert.equal(result.reviews[0].cloudConflict, undefined);
+  assert.equal(h.updates.length, 0);
+  h.close();
 });
 
 test('disabled MINA keeps a durable manual Save review without invoking a model', async () => {

@@ -60,7 +60,8 @@ test('Android eligibility policy matches shared fixtures and exact source allowl
     const text = `${fixture.title} ${fixture.text}`;
     const match = amount.exec(text);
     const accepted = Boolean(match && Number((match[1] || match[2]).replace(/,/g, '')) > 0
-      && !reject.test(text) && completed.test(text)
+      && !reject.test(text) && !pattern('INCOMPLETE').test(text) && (completed.test(text) || pattern('SUCCESS_TO').test(text))
+      && (fixture.packageName !== 'in.amazon.mShop.android.shopping' || (pattern('AMAZON_PAYMENT').test(text) && !pattern('RETAIL').test(text)))
       && (strings('PAYMENTS').includes(fixture.packageName)
         || ((strings('SMS').includes(fixture.packageName) || strings('MAIL').includes(fixture.packageName)) && bank.test(fixture.title))));
     assert.equal(accepted, fixture.accepted, fixture.title);

@@ -19,6 +19,7 @@ test('transaction guard permits auth account cascades but still rejects direct d
       CREATE FUNCTION public.has_verified_email() RETURNS boolean LANGUAGE sql STABLE
         SECURITY DEFINER SET search_path = ''
         AS $$ SELECT EXISTS (SELECT 1 FROM auth.users WHERE id = auth.uid()) $$;
+      CREATE FUNCTION public.mfa_satisfied() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT true $$;
       CREATE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql STABLE
         AS $$ SELECT auth.uid() = '${firstUser}'::uuid $$;
       CREATE TABLE public.admin_users (user_id uuid PRIMARY KEY);

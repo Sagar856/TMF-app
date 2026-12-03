@@ -9,7 +9,7 @@ import { classifyMerchant } from './CategoryClassifier';
 import { isDuplicateNotification } from './DuplicateDetector';
 import { computeConfidenceScore } from './ConfidenceScorer';
 import { newId } from '../../utils/ids';
-import { todayLocalISO, nowLocalTimeHHMM } from '../../utils/dates';
+import { toLocalISODate } from '../../utils/dates';
 import { isCompletedPaymentText } from './transactionEligibility';
 
 export function parseNotification(
@@ -17,12 +17,19 @@ export function parseNotification(
   userLocation?: LocationTag | null,
   existingTransactions: Transaction[] = [],
   pendingNotifications: ParsedNotification[] = [],
-  rememberDuplicate = true
+  rememberDuplicate = true,
+  capture?: { packageName: string; postedAt: number }
 ): ParseResult | null {
   const rawText = text.trim();
   if (!isCompletedPaymentText(rawText)) return null;
-  const timeStr = nowLocalTimeHHMM(); // "14:15"
-  const dateStr = todayLocalISO(); // "2026-08-09"
+  let date = new Date(capture?.postedAt ?? Date.now());
+  if (!Number.isFinite(date.getTime())) return null;
+  const stamp = /\bDt\s+(\d{2})-(\d{2})-(\d{4}|\d{2})\s+(\d{2}):(\d{2}):(\d{2})\b/i.exec(rawText);
+  if (stamp) {
+    const [, day, month, year, hour, minute, second] = stamp.map(Number);
+    const smsDate = new Date(year < 100 ? 2000 + year : year, month - 1, day, hour, minute, second);
+    if (smsDate.getMonth() === month - 1 && smsDate.getDate() === day && hour < 24 && minute < 60 && second < 60) date = smsDate;
+  }
 
   // Step 1: Regex Extraction (amount, currency, accountLast4, refNumber, availableBalance)
   const regexResult = extractWithRegex(rawText);
@@ -35,19 +42,19 @@ export function parseNotification(
   const bankResult = parseBankTemplate(rawText);
 
   // Step 4: UPI App Parsing
-  const upiResult = parseUPIFormat(rawText);
+  const upiResult = parseUPIFormat(rawText, capture?.packageName);
 
   // Step 5: Wallet Parsing
   const walletResult = parseWalletFormat(rawText);
 
   // Determine Final App Source
   let appSource = 'SMS Interceptor';
-  if (upiResult.matched) {
+  if (bankResult.matched && (!upiResult.matched || upiResult.appSource === 'UPI Transaction')) {
+    appSource = bankResult.bankName;
+  } else if (upiResult.matched) {
     appSource = upiResult.appSource;
   } else if (walletResult.isWallet && walletResult.walletName) {
     appSource = walletResult.walletName;
-  } else if (bankResult.matched) {
-    appSource = bankResult.bankName;
   }
 
   // Determine Payee / Merchant Name
@@ -72,13 +79,12 @@ export function parseNotification(
   const accountLast4 = bankResult.accountLast4 || regexResult.accountLast4;
 
   // Reference Number / UTR
-  const refNumber = upiResult.upiRefNumber || regexResult.refNumber;
+  const refNumber = regexResult.refNumber;
 
   // Step 7: Duplicate Check
   const isDuplicate = isDuplicateNotification(
-    rawText,
     regexResult.amount,
-    payeeOrPayer,
+    keywordResult.type,
     refNumber,
     existingTransactions,
     pendingNotifications,
@@ -100,8 +106,8 @@ export function parseNotification(
     amount: regexResult.amount,
     payeeOrPayer,
     type: keywordResult.type,
-    date: dateStr,
-    time: timeStr,
+    date: toLocalISODate(date),
+    time: `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`,
     category: categoryMatch.category,
     categoryType: categoryMatch.categoryType,
     subcategory: categoryMatch.subcategory,
@@ -111,7 +117,7 @@ export function parseNotification(
     accountLast4,
     refNumber,
     availableBalance: regexResult.availableBalance,
-    paymentMethod: keywordResult.paymentMethod,
+    paymentMethod: keywordResult.paymentMethod === 'UPI / Online' && upiResult.matched ? 'UPI' : keywordResult.paymentMethod,
     confidenceScore: confidence.score,
     requiresManualVerification: confidence.requiresManualVerification,
   };

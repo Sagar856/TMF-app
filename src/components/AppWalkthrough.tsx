@@ -14,7 +14,7 @@ export const WALKTHROUGH_STEPS = [
   { tab: 'settings', title: 'Make it yours', description: 'Choose your theme, categories and budgets. Enable optional location tagging, notifications or app lock in Settings; device access is requested only with your consent.' },
 ] as const;
 
-export const AppWalkthrough: React.FC<{ userId: string; onNavigate: (tab: string) => void }> = ({ userId, onNavigate }) => {
+export const AppWalkthrough: React.FC<{ userId: string; onNavigate: (tab: string) => void; onComplete?: () => void }> = ({ userId, onNavigate, onComplete }) => {
   const key = `tmf_walkthrough_v1_${userId}`;
   const [open, setOpen] = useState(() => safeGetItem(key) !== 'complete');
   const [step, setStep] = useActivityState(`walkthrough.${userId}.step`, 0);
@@ -26,10 +26,13 @@ export const AppWalkthrough: React.FC<{ userId: string; onNavigate: (tab: string
     }
     setOpen(false);
     onNavigate('dashboard');
+    onComplete?.();
   };
   const ref = useDialog<HTMLElement>({ isOpen: open, onClose: () => {
-    if (safeSetItem(key, 'complete')) setOpen(false);
-    else setError('Could not save your walkthrough preference. Please try again.');
+    if (safeSetItem(key, 'complete')) {
+      setOpen(false);
+      onComplete?.();
+    } else setError('Could not save your walkthrough preference. Please try again.');
   } });
   if (!open) return null;
   const current = WALKTHROUGH_STEPS[step];

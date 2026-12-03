@@ -27,7 +27,7 @@ const DISCLOSURES: Record<PermissionDisclosure, { title: string; description: st
   },
   notifications: {
     title: 'Allow notifications?',
-    description: 'MINARTH can notify you about detected payments and budget thresholds. You can turn these alerts off at any time in Settings.',
+    description: 'MINARTH can notify you about detected payments, budget thresholds and a daily 9 PM transaction review. You can turn these alerts off at any time in Settings.',
     icon: Bell,
     action: 'Continue to notification permission',
   },

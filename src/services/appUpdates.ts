@@ -24,18 +24,17 @@ export interface ApkUpdate {
 
 interface AppUpdatePlugin {
   getInfo(): Promise<InstalledApp>;
-  startAutomaticChecks(): Promise<{ notificationsEnabled: boolean }>;
+  startAutomaticChecks(options: { enabled: boolean }): Promise<{ notificationsEnabled: boolean }>;
   downloadAndInstall(update: ApkUpdate): Promise<{ status: 'installer-opened' | 'permission-required' }>;
 }
 
 const nativeUpdater = registerPlugin<AppUpdatePlugin>('AppUpdate');
 export const canCheckApkUpdates = () => Capacitor.getPlatform() === 'android';
 
-export async function startAutomaticUpdateChecks() {
-  const installed = await nativeUpdater.getInfo();
-  if (!installed.supported) return;
-  const result = await nativeUpdater.startAutomaticChecks();
-  if (!result.notificationsEnabled) {
+export async function configureAutomaticUpdateChecks(enabled: boolean) {
+  if (!canCheckApkUpdates()) return;
+  const result = await nativeUpdater.startAutomaticChecks({ enabled });
+  if (enabled && !result.notificationsEnabled) {
     console.warn('Automatic update checks are enabled, but Android notifications are disabled. Enable App updates notifications in Android Settings.');
   }
 }

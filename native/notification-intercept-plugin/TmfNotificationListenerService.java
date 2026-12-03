@@ -60,7 +60,21 @@ public class TmfNotificationListenerService extends NotificationListenerService 
         CharSequence bigTextChars = extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
 
         String title = titleChars == null ? "" : titleChars.toString();
-        String text = bigTextChars != null ? bigTextChars.toString() : (textChars == null ? "" : textChars.toString());
+        String text = bigTextChars != null && bigTextChars.length() > 0 ? bigTextChars.toString() : (textChars == null ? "" : textChars.toString());
+        long postedAt = sbn.getPostTime();
+        // A MessagingStyle transcript can contain yesterday's payments or OTPs.
+        // Inspect only the latest SMS, with its own sender and delivery time.
+        if (TransactionEligibility.isSms(packageName)) {
+            androidx.core.app.NotificationCompat.MessagingStyle style =
+                androidx.core.app.NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification);
+            if (style != null && !style.getMessages().isEmpty()) {
+                androidx.core.app.NotificationCompat.MessagingStyle.Message latest = style.getMessages().get(style.getMessages().size() - 1);
+                if (latest.getText() == null) return;
+                text = latest.getText().toString();
+                if (latest.getPerson() != null && latest.getPerson().getName() != null) title = latest.getPerson().getName().toString();
+                if (latest.getTimestamp() > 0) postedAt = latest.getTimestamp();
+            }
+        }
 
         if (title.isEmpty() && text.isEmpty()) return;
 
@@ -75,7 +89,7 @@ public class TmfNotificationListenerService extends NotificationListenerService 
         }
         if (!TransactionEligibility.accepts(packageName, title, text)) return;
         try {
-            org.json.JSONObject record = InterceptedPaymentStore.capture(this, packageName, title, text, sbn.getPostTime());
+            org.json.JSONObject record = InterceptedPaymentStore.capture(this, packageName, title, text, postedAt);
             if (record != null) NotificationInterceptPlugin.dispatchNotification(record);
         } catch (org.json.JSONException | IllegalStateException | SecurityException error) {
             Log.e("TMFInterceptor", "Could not capture payment notification", error);

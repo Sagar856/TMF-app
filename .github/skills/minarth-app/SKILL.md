@@ -47,9 +47,12 @@ behavior.
   animation library. Motion is wrapped in `prefers-reduced-motion: no-preference`
   and the hero has a pause control.
   The `lp-root` wrapper's `data-auth` (idle|open|closing) and `data-layout`
-  (side >= 760px, sheet below) drive the choreography: `side` recedes `.lp` left
-  and opens the form as a right drawer; `sheet` slides `.lp` down and reveals the
-  form from the clicked button (`origin`). `.lp` is `inert` only while `open`, so
+  (side >= 760px, sheet below or on Android; re-measured on resize) drive the
+  choreography without covering the introduction: `side` swings `.lp` back on
+  its left edge and scales it by `--lp-fit` (`sideFit` in `landingMotion.ts`
+  mirrors the drawer width in `AuthModal.css`) while the right drawer hinges in;
+  `sheet` opens a top panel (`--auth-sheet-height`) and slides `.lp` below it.
+  Reduced motion keeps the same end positions. `.lp` is `inert` only while `open`, so
   focus returns to the trigger during `closing`. Mandatory password recovery
   renders `AuthModal` with `solo` and no close. Keep `clip-path`/opacity off
   ancestors of `backdrop-filter` in `AuthModal.css`; `index.css` identity-glass
@@ -57,11 +60,73 @@ behavior.
   changes, the OTP step, error shake/success states and `PasswordField`'s
   `data-met` checklist. `@types/react` is not installed, so give wrapper
   components `children?: ReactNode`.
+  Signup password fields must be absent until the code verifies for the current
+  email. Verify eligibility starts with `authEmail.ts`, not just non-empty text.
   Validate with `IdentityGlass.regression.test.tsx`, `AppLaunchLoader.test.tsx`
   and `authFlow.test.ts`, then check a signed-out browser at 320/390/800/1440px:
   no horizontal overflow, drag/scroll/tilt, Sign in/up open/close, Back/Escape,
   reduced motion and both themes. Real OTP needs a mocked Supabase; the native
   Android build is not covered by browser checks.
+- Two-step verification is opt-in TOTP (`src/utils/twoStep.ts`, Settings
+  `TwoStepSettings`). `AuthModal` has an `mfa` mode (code, Sign out, support
+  link) and asks for the code during recovery before `updatePassword`
+  (`insufficient_aal`). App's gate uses the lock-free `sessionNeedsTwoStep` JWT
+  decode: awaiting supabase-js auth calls inside `onAuthStateChange` deadlocks.
+  App keeps `login` during an in-form sign-in so `LandingPage` does not remount
+  `AuthModal`. `changeAccountPassword` re-authenticates on a transient client
+  (no AAL1 `SIGNED_IN` reaches App), then signs out globally. The database
+  enforces it: `has_verified_email()` requires `mfa_satisfied()` (AAL2 or no
+  verified factor), covering every RLS policy/RPC that calls it.
+  `supabase_mfa.sql` must match the schema definitions (drift test) and PGlite
+  harnesses need an `mfa_satisfied` stub. There are no recovery codes. Test with
+  `node --import tsx --test src/utils/twoStep.test.ts src/utils/authFlow.test.ts`;
+  The PGlite test applies the actual schema and finance migrations (no MFA
+  stub): old AAL1 sessions lose direct table and RPC access on enrollment;
+  AAL2 preserves owner checks, background Add idempotency and deletion cascades.
+  Hosted MFA and Android background saving need separate checks.
+- Startup gate: in-app payment/account/category-review prompts, budget alerts,
+  the in-app `AppUpdatePrompt` (`enabled`) and the 9 PM reminder wait for
+  `promptsReady`/`onboardingComplete` in `App.tsx`: signed in, unlocked, loaded,
+  first-login setup done and walkthrough completed (`isOnboardingComplete`).
+  Native capture is configured only after onboarding and then runs in the
+  background; the signed-out landing update prompt is exempt. `AppUpdatePrompt`
+  separates in-app checks (`enabled`) from native alerts (`backgroundEnabled`).
+  `AppUpdateWorker` defaults off and persists the explicit enablement after setup;
+  its final publish check serializes with disabling, not with network fetches.
+  The updater must never request permission itself or schedule fresh-install work
+  at plugin load. Permission requests belong to the first-login/Settings disclosure.
+  Validate with `FirstLoginSetup.test.tsx`, `AppNotificationFeedback.test.tsx`,
+  `AppUpdatePrompt.test.tsx`, `appUpdates.test.ts`, `androidPatch.test.ts` and
+  `notificationRecovery.test.ts`. These simulate Android bridge/lifecycle behavior;
+  they do not replace clean-install device acceptance at each onboarding step.
+- Theme and navigation motion: App applies theme changes through
+  `transitionTheme` (`src/utils/themeTransition.ts`), a View Transition that
+  spreads from the control passed to `markThemeOrigin` (glow for light, dusk
+  for dark, styled in `index.css`); unsupported browsers, reduced motion and
+  hidden tabs switch instantly. `Sidebar`/`BottomNav` share `navMotion.ts`
+  (sliding `layoutId` pill and icon hop). Payment alerts in
+  `NotificationPromptModal` use theme tokens (`surface`, `content`, `line`), not
+  dark-only colors. Test with `themeTransition.test.ts` and
+  `AccessibilityRegression.test.tsx`, then check both themes in a browser.
+- Auth quotas live in `supabase_auth_security.sql` + the signed `auth-email` Send
+  Email Hook, **not** in the client cooldown. Signup uses a disposable password,
+  isolated client, signup OTP and verified-session transfer only after password
+  setup. Never reintroduce a public email lookup. Password grants (including
+  Settings reauth), signup and recovery pass a fresh Turnstile proof from
+  `AuthChallenge.tsx`/the separate `auth-challenge/` origin. Do not load provider
+  scripts on the app origin or bypass CAPTCHA on native. Follow README Auth abuse
+  protection deployment gates; test offline with `authFlow.test.ts` and
+  `authSecurity.test.ts`. Hosted behavior and device delivery are separate checks.
+- `VITE_GOOGLE_WEB_CLIENT_ID` enables Google in both public auth forms.
+  `googleAuth.ts` uses same-tab PKCE and `google-auth.html` on web; exclude
+  the callback from the service-worker shell cache and keep its verifier in
+  the initiating tab. `native/google-auth-plugin/` uses Credential Manager on
+  explicit button presses; Supabase checks the raw nonce against Google's hash.
+  Promote only a confirmed Supabase session and preserve MFA/owner gates. No
+  Gmail scopes, manual email linking, embedded Google scripts or Google client
+  secret in builds. Google grants are separate from CAPTCHA-protected email
+  flows. Test with `googleAuth.test.ts`, `IdentityGlass.regression.test.tsx`,
+  `twoStep.test.ts` and `androidPatch.test.ts`, then test hosted web and signed Android.
 - Financial records are account-owner scoped in Supabase. Preserve verified
   user checks, RLS policies and schema-fallback behavior.
 - A `Transaction` uses `title` for the displayed transaction description;
@@ -168,12 +233,21 @@ behavior.
   storage impact and continuing Supabase financial-record sync; the circular
   MINA shortcut is shown only while AI is enabled and installed. MINA and the
   add FAB share `useFabScroll` for their scroll fade behavior.
-- `ProfilePhotoEditor` previews a local square crop with zoom, position and
-  rotation before applying a 256px thumbnail to the unsaved profile form.
+- `ProfilePhotoEditor` uses pointer drag/pinch, wheel, double-tap and keyboard
+  controls directly on the preview. `profilePhoto.ts` clamps the anchored crop
+  to the image; Apply makes a 256px thumbnail on the unsaved profile form.
   `CustomisationsView` portals the category editor to the viewport as a
   responsive sheet; retain its existing category and budget operations.
+- `INITIAL_CATEGORIES` has no budget limits. Do not clear existing users' limits.
+  `BudgetThresholdMonitor` shows an empty state or spending/utilization metrics.
+  `dailyReviewReminder.ts` schedules one native calendar reminder at local 21:00
+  or a running-tab web notification; requires a signed-in owner, enabled device
+  alerts and permission, and honors the device-local daily-review opt-out.
+  Check `DashboardGlass.regression.test.tsx`, `dailyReviewReminder.test.ts` and
+  `profilePhoto.test.ts`; verify drag/pinch, keyboard and Apply in an isolated browser.
 - Self-service account deletion requires connectivity and invokes the
-  `delete_own_account` RPC. Once the server confirms deletion, a local sign-out
+  `delete_own_account` RPC, which rejects an AAL1 session once two-step is on.
+  Once the server confirms deletion, a local sign-out
   failure is reported as a cleanup warning, not a failed cloud deletion.
 - The assistant worker downloads pinned, verified files into Cache
   Storage; weights are split into bounded entries and reassembled as a stream
@@ -257,7 +331,12 @@ behavior.
 
 1. `TmfNotificationListenerService` filters posted notifications using the
    native eligibility rules, then `InterceptedPaymentStore` durably records
-   captures before notifying JavaScript.
+   captures before notifying JavaScript. Keep the PNB debit/trailing-balance
+   fixture and UPI title/body parsing in parity. `PaymentCaptureIndex` suppresses
+   reference duplicates and pairs one bank delivery with one app delivery by
+   amount, direction, payee and proximity. Do not merge distinct references
+   or ambiguous repeated spends. Check `nativePaymentCapture.test.ts` (JDK),
+   `notificationParser.test.ts` and `notificationEligibility.test.ts`.
 2. `src/services/notificationListener.ts` bridges captures to `src/App.tsx`;
    TypeScript parser/eligibility logic lives under
    `src/services/notification/`.
@@ -275,6 +354,9 @@ behavior.
 4. The notification's Category and Description RemoteInput values are stored
    natively and mapped to the final transaction's `category` and `title`.
    `notificationCategorization.ts` is shared by foreground and background Add.
+   `prepareNotificationAdd` computes the saved category and any review text
+   together. An accepted, usable displayed suggestion or clear text match is
+   final; do not requeue it for general merchant/title inference.
    Category text takes priority over entered Description. Fast matching in
    `paymentTransaction.ts` uses close category/subcategory names and shared
    `CategoryClassifier.ts` merchant/topic rules. Meals and food merchants map

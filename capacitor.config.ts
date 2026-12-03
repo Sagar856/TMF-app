@@ -4,6 +4,8 @@ const config: CapacitorConfig = {
   appId: 'com.trackmoneyflow.app',
   appName: 'MINARTH',
   webDir: 'dist',
+  // The account chooser returns an ID token across the bridge, including in debug builds.
+  android: { loggingBehavior: 'none' },
   server: {
     androidScheme: 'https',
   },

@@ -40,7 +40,7 @@ const DEBIT_KEYWORDS = [
 ];
 
 /** Strong credit signals that override generic debit wording ("payment reversed", "cashback for your payment"). */
-const CREDIT_OVERRIDES = /\b(refund(?:ed)?|revers(?:al|ed)|cashback|chargeback)\b/i;
+const CREDIT_OVERRIDES = /\b(refund(?:ed)?|revers(?:al|ed)|cashback|chargeback|(?:sent|paid) you)\b/i;
 
 /** Primary direction words; the one that appears first in the text wins ties. */
 const PRIMARY_DEBIT = /\b(debited|spent|withdrawn|paid)\b/i;

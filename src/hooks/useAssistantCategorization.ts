@@ -45,6 +45,8 @@ interface SmartRule {
   subcategory: string;
 }
 
+const EMPTY_JOBS: NotificationCategoryJob[] = [];
+
 function isSmartRule(value: unknown): value is SmartRule {
   return typeof value === 'object' && value !== null
     && 'keyword' in value && typeof value.keyword === 'string'
@@ -66,7 +68,8 @@ export function useAssistantCategorization(options: AssistantCategorizationOptio
   } = options;
   const [reviews, setReviews] = useState<AssistantCategoryReview[]>([]);
   const [online, setOnline] = useState(() => navigator.onLine !== false);
-  const [jobs, setJobs] = useState<NotificationCategoryJob[]>([]);
+  const [loadedJobs, setJobs] = useState<{ owner?: string; jobs: NotificationCategoryJob[] }>({ jobs: EMPTY_JOBS });
+  const jobs = canProcess && owner === loadedJobs.owner ? loadedJobs.jobs : EMPTY_JOBS;
   const notificationStates = useRef(new Set<string>());
   const processing = useRef(new Set<string>());
   const transactionsRef = useRef(transactions);
@@ -86,7 +89,7 @@ export function useAssistantCategorization(options: AssistantCategorizationOptio
   moneyOptionsRef.current = options.moneyOptions;
 
   useEffect(() => {
-    const reload = () => setJobs(owner && canProcess ? readCategoryJobs(owner) : []);
+    const reload = () => setJobs({ owner, jobs: owner && canProcess ? readCategoryJobs(owner) : EMPTY_JOBS });
     reload();
     window.addEventListener(CATEGORY_JOBS_CHANGED, reload);
     window.addEventListener('storage', reload);
@@ -321,7 +324,10 @@ export function useAssistantCategorization(options: AssistantCategorizationOptio
         });
         notifyRef.current(`Category suggestion for "${transaction.title}" needs your review.`, 'warning');
       } else if (result.status === 'skip' && result.reason === 'The category is unchanged.') {
-        if (job) finishJob(transaction.id);
+        if (job && typeof output === 'object' && output !== null && 'uncertain' in output && output.uncertain) {
+          appendReview({ transactionId: transaction.id, before: transaction, categoryId: '', category: transaction.category,
+            subcategory: transaction.subcategory, manualOnly: true, reason: 'The reply is unclear. Select a category or keep the current one.' });
+        } else if (job) finishJob(transaction.id);
       } else if (result.status === 'skip' && /invalid category|unavailable category/i.test(result.reason)) {
         appendReview({
           transactionId: transaction.id, before: transaction, categoryId: '', category: transaction.category,

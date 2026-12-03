@@ -191,7 +191,7 @@
   .lp-steps, .lp-stage-col { grid-column: 1; grid-row: 1; }
   .lp-steps { padding: var(--stage-h) 0 0; }
   .lp-stage-col { z-index: 2; pointer-events: none; }
-  .lp-sticky { height: var(--stage-h); background: var(--bg-app); display: block; }
+  .lp-sticky { height: var(--stage-h); background: linear-gradient(var(--bg-app) calc(100% - 2.5rem), transparent); display: block; }
   .lp-device-stage { height: 100%; mask-image: linear-gradient(to bottom, #000 76%, transparent); -webkit-mask-image: linear-gradient(to bottom, #000 76%, transparent); }
   .lp-device { --w: min(15.5rem, 66cqw); top: 5%; translate: -50% 0; }
   .lp-aura { top: 38%; }

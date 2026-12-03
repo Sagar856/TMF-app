@@ -55,6 +55,10 @@ test('Android category preview and JS classification share the same ordered rule
   const receiver = read('native/notification-intercept-plugin/PaymentActionReceiver.java');
   assert.match(receiver, /InterceptedPaymentStore\.category\(context, id, category\.toString\(\)\)/);
   assert.match(receiver, /InterceptedPaymentStore\.description\(context, id, description\.toString\(\)\)/);
+  const plugin = read('native/notification-intercept-plugin/NotificationInterceptPlugin.java');
+  const liveEvent = plugin.slice(plugin.indexOf('void dispatchNotification('), plugin.indexOf('void dispatchAccountSuggestion('));
+  assert.match(liveEvent, /"categoryOverride"/);
+  assert.match(liveEvent, /"description"/);
   const app = read('src/App.tsx');
   assert.match(app, /payment\.categoryOverride !== undefined \|\| locationTag/);
   assert.match(app, /categoryOverride: payment\.categoryOverride \?\? n\.categoryOverride/);
@@ -86,7 +90,8 @@ test('session recovery preserves native queue and notification launch waits for 
   const signedOut = app.slice(app.indexOf("if (event === 'SIGNED_OUT')"), app.indexOf('if (passwordRecoveryRef.current) return;'));
   assert.match(signedOut, /clearLocalDataOnSignOut\(true\)/);
   assert.match(app, /authLoading \|\| \(isCloudBackendConfigured\(\) && \(!isAuthenticated \|\| !cloudHydrated\)\)/);
-  assert.match(app, /!isUnlocked \|\| isAppLoading \|\| \(cloudReady && !cloudHydrated\)/);
+  assert.match(app, /const promptsReady = onboardingComplete && isUnlocked && !isAppLoading && !authLoading\s+&& \(!cloudReady \|\| cloudHydrated\)/);
+  assert.match(app, /if \(!promptsReady \|\| editingTransaction \|\| paymentActions\.length === 0\) return/);
   assert.match(app, /if \(payment.owner && payment.owner !== authUser\?\.id\) return/);
   assert.match(app, /await persistInterceptedLocation\(payment, detectedLocation\)/);
   const editor = read('src/components/EditTransactionModal.tsx');

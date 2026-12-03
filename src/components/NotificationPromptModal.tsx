@@ -235,14 +235,14 @@ export const NotificationPromptModal: React.FC<NotificationPromptModalProps> = (
   const historyButton = (
     <button type="button" onClick={() => setShowHistory(!showHistory)}
       aria-label={showHistory ? 'Back to pending notifications' : 'Notification history'}
-      className="flex items-center gap-1 rounded-lg border border-line px-2 py-1 text-xs">
+      className="flex items-center gap-1 rounded-lg border border-line bg-surface-2/70 px-2 py-1 text-xs text-content-2 transition-colors hover:border-violet-500/50 hover:text-content-1">
       <History className="h-3.5 w-3.5" />{showHistory ? 'Pending' : 'History'}
     </button>
   );
   const reviewButton = (
     <button type="button" onClick={() => { setShowReview(true); setShowHistory(false); }}
       aria-label={`Pending review, ${categoryReviews.length} category suggestions`}
-      className="flex items-center gap-1 rounded-lg border border-line px-2 py-1 text-xs">
+      className="flex items-center gap-1 rounded-lg border border-line bg-surface-2/70 px-2 py-1 text-xs text-content-2 transition-colors hover:border-violet-500/50 hover:text-content-1">
       Pending review{categoryReviews.length > 0 ? ` (${categoryReviews.length})` : ''}
     </button>
   );
@@ -251,7 +251,7 @@ export const NotificationPromptModal: React.FC<NotificationPromptModalProps> = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-mono">
       <div className="fixed inset-0 bg-black/30 backdrop-blur-xs" onClick={onClose} />
       <section role="dialog" aria-modal="true" aria-label="Pending category reviews"
-        className="relative w-full max-w-md rounded-3xl border border-line bg-surface-1 p-4 text-content-1 shadow-2xl">
+        className="finance-dialog-glass relative w-full max-w-md rounded-3xl border border-line bg-surface-1 p-4 text-content-1 shadow-2xl animate-in zoom-in-95 duration-150">
         <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold">Pending review</h3>
           <div className="flex items-center gap-2">
@@ -272,7 +272,7 @@ export const NotificationPromptModal: React.FC<NotificationPromptModalProps> = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-mono">
       <div className="fixed inset-0 bg-black/30 backdrop-blur-xs" onClick={onClose} />
       <section role="dialog" aria-modal="true" aria-label="Notification history"
-        className="relative w-full max-w-md rounded-3xl border border-line bg-surface-1 p-4 text-content-1 shadow-2xl">
+        className="finance-dialog-glass relative w-full max-w-md rounded-3xl border border-line bg-surface-1 p-4 text-content-1 shadow-2xl animate-in zoom-in-95 duration-150">
         <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="min-w-0 text-sm font-bold">History · Last {NOTIFICATION_HISTORY_LIMIT} notifications</h3>
           <div className="flex flex-wrap items-center gap-2">{reviewButton}{historyButton}<button type="button" aria-label="Close notification history" onClick={onClose}><X className="h-4 w-4" /></button></div>
@@ -287,17 +287,17 @@ export const NotificationPromptModal: React.FC<NotificationPromptModalProps> = (
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-mono">
         <div className="fixed inset-0 bg-black/30 backdrop-blur-xs transition-opacity" onClick={onClose} />
-        <div className="relative z-10 bg-surface-1/85 border border-white/20 backdrop-blur-xl p-6 rounded-3xl max-w-sm w-full text-center shadow-2xl text-white my-auto animate-in zoom-in-95 duration-150">
+        <div className="finance-dialog-glass relative z-10 my-auto w-full max-w-sm rounded-3xl border border-line bg-surface-1 p-6 text-center text-content-1 shadow-2xl animate-in zoom-in-95 duration-150">
           <div className="mb-3 flex justify-end gap-2">{reviewButton}{historyButton}</div>
-          <div className="w-12 h-12 bg-black/50 border border-white/15 rounded-full flex items-center justify-center mx-auto mb-3 text-red-400">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-300">
             <Smartphone className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-white mb-1 uppercase">No Pending Notifications</h3>
-          <p className="text-xs text-[#aaa] mb-4">You have reviewed all detected UPI & Bank SMS transactions.</p>
+          <h3 className="mb-1 text-base font-bold uppercase text-content-1">No Pending Notifications</h3>
+          <p className="mb-4 text-xs text-content-2">You have reviewed all detected UPI & Bank SMS transactions.</p>
           <button
             onClick={onClose}
             aria-label="Close notifications"
-            className="w-full py-2 bg-white text-black text-xs font-bold uppercase rounded-xl hover:bg-neutral-200 transition-colors cursor-pointer"
+            className="min-h-11 w-full rounded-xl bg-gradient-to-r from-violet-500 to-indigo-600 py-2 text-xs font-bold uppercase text-white shadow-lg shadow-violet-500/25 transition hover:brightness-110 cursor-pointer"
           >
             Close
           </button>
@@ -311,155 +311,156 @@ export const NotificationPromptModal: React.FC<NotificationPromptModalProps> = (
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 font-mono">
-      {/* Semi-transparent Backdrop Overlay */}
       <div className="fixed inset-0 bg-black/30 backdrop-blur-xs transition-opacity" onClick={onClose} />
 
-      {/* Highly transparent, content-fitted glassmorphic notification prompt card */}
-      <div className="relative z-10 bg-gradient-to-br from-red-950/60 via-[#0d0e12]/80 to-emerald-950/60 border border-white/20 p-4 sm:p-5 rounded-3xl max-w-md w-full shadow-2xl backdrop-blur-xl text-white overflow-hidden my-auto animate-in zoom-in-95 duration-150">
-        
-        {/* Top Header Badge */}
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-2.5 border-b border-white/10">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 bg-red-500 rounded-full animate-pulse" />
-            <span className="text-[10px] font-bold text-red-400 uppercase tracking-[0.2em]">
+      <div className="finance-dialog-glass relative z-10 my-auto w-full max-w-md overflow-hidden rounded-3xl border border-line bg-surface-1 p-4 text-content-1 shadow-2xl animate-in zoom-in-95 duration-150 sm:p-5">
+        <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${
+          activeNotif.type === 'debit' ? 'from-rose-500 via-violet-500 to-indigo-500' : 'from-emerald-500 via-violet-500 to-indigo-500'
+        }`} />
+
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
+          <div className="flex items-center gap-2 rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1">
+            <span className="h-2 w-2 rounded-full bg-violet-500 animate-pulse" />
+            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-700 dark:text-violet-300">
               UPI / SMS Detected ({safeIndex + 1}/{notifications.length})
             </span>
           </div>
           <div className="flex items-center gap-2">{reviewButton}{historyButton}<button
             onClick={onClose}
             aria-label="Close notifications"
-            className="text-[#aaa] hover:text-white p-1 rounded-lg bg-black/40 border border-white/10 transition-colors cursor-pointer"
+            className="rounded-lg border border-line bg-surface-2/70 p-1 text-content-2 transition-colors hover:text-content-1 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button></div>
         </div>
 
-        {/* Transaction Summary Card */}
-        <div className="bg-obsidian p-4 rounded-2xl border border-[#222] mb-4">
-          <div className="flex items-start justify-between mb-2">
-            <div>
-              <div className="text-[10px] text-[#666] uppercase tracking-wider font-mono flex items-center gap-1.5">
-                <Radio className="w-3 h-3 text-red-500" />
+        <div className="mb-4 rounded-2xl border border-line bg-surface-2/70 p-4">
+          <div className="mb-2 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-content-3">
+                <Radio className="w-3 h-3 text-violet-500" />
                 {activeNotif.appSource}
               </div>
-              <div className="text-lg font-bold text-white mt-0.5">{activeNotif.payeeOrPayer}</div>
+              <div className="mt-0.5 break-words text-lg font-bold text-content-1">{activeNotif.payeeOrPayer}</div>
             </div>
-            <div className={`text-2xl font-mono font-bold ${
-              activeNotif.type === 'debit' ? 'text-red-500' : 'text-green-400'
+            <div className={`shrink-0 text-2xl font-bold ${
+              activeNotif.type === 'debit' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'
             }`}>
               {activeNotif.type === 'debit' ? '-' : '+'}{currencySymbol}{formatAmount(activeNotif.amount)}
             </div>
           </div>
 
-          {/* Time & Geolocation */}
-          <div className="flex items-center gap-2 text-[10px] text-[#777] font-mono mt-2 pt-2 border-t border-line">
-            <span className="text-white">{activeNotif.date} · {activeNotif.time}</span>
-            <span>•</span>
-            <span className="flex items-center gap-1 text-[#aaa]">
-              <MapPin className="w-3 h-3 text-red-500" />
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 text-[10px] text-content-3">
+            <span className="font-semibold text-content-2">{activeNotif.date} · {activeNotif.time}</span>
+            <span aria-hidden="true">•</span>
+            <span className="flex items-center gap-1">
+              <MapPin className="w-3 h-3 text-violet-500" />
               {activeNotif.location?.name || (activeNotif.location
                 ? 'Location name unavailable' : 'Location not captured')}
             </span>
           </div>
           {activeNotif.description && (
-            <p className="mt-2 text-xs text-violet-200">{activeNotif.description}</p>
+            <p className="mt-2 text-xs text-violet-700 dark:text-violet-200">{activeNotif.description}</p>
           )}
           {activeNotif.categoryOverride && (
-            <p className="mt-2 text-xs text-violet-200">Notification category: {activeNotif.categoryOverride} (validated when added)</p>
+            <p className="mt-2 text-xs text-violet-700 dark:text-violet-200">Notification category: {activeNotif.categoryOverride} (validated when added)</p>
           )}
           {hasUnmatchedAccount?.(activeNotif) && (
-            <div role="alert" className="mt-2 text-xs text-amber-400">
+            <div role="alert" className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">
               Account ending {activeNotif.accountLast4} was not uniquely matched.
-              {' '}<button type="button" className="underline" onClick={onManageAccounts}>Manage accounts</button>
+              {' '}<button type="button" className="font-semibold underline" onClick={onManageAccounts}>Manage accounts</button>
               {' '}or use Edit to choose an account.
               {onAddDetectedAccount && showAccountSuggestion?.(activeNotif) && (
-                <div className="mt-2 flex gap-3">
-                  <button type="button" className="underline" onClick={() => onAddDetectedAccount(activeNotif)}>Add / edit account details</button>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  <button type="button" className="font-semibold underline" onClick={() => onAddDetectedAccount(activeNotif)}>Add / edit account details</button>
                   <button type="button" className="underline" onClick={() => onIgnoreDetectedAccount?.(activeNotif)}>Ignore account suggestion</button>
                 </div>
               )}
             </div>
           )}
 
-          {/* Extracted Category & Subcategory Tag */}
-          <div className="mt-3 flex items-center gap-2 flex-wrap">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="text-[10px] text-content-3">
               {activeNotif.categoryType || (activeNotif.type === 'credit' ? 'Income' : 'Expense')} / {activeNotif.type === 'credit' ? 'Credit' : 'Debit'}
             </span>
-            <span className="px-2.5 py-0.5 bg-[#181818] border border-[#333] text-[10px] font-mono rounded text-red-400 font-medium">
+            <span className="rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">
               #{activeNotif.category.toUpperCase().replace(/\s+/g, '_')}
             </span>
-            <span className="px-2.5 py-0.5 bg-[#181818] border border-[#333] text-[10px] font-mono rounded text-[#aaa]">
+            <span className="rounded-full border border-line bg-surface-1 px-2.5 py-0.5 text-[10px] text-content-2">
               {activeNotif.subcategory}
             </span>
-            <button type="button" className="text-[10px] underline text-cyan-400"
+            <button type="button" className="text-[10px] font-semibold text-violet-700 underline underline-offset-2 hover:text-violet-900 dark:text-violet-300 dark:hover:text-violet-100"
               disabled={adding} onClick={() => onConfirmEdit(activeNotif)}>Change category</button>
           </div>
         </div>
 
-        {/* Raw SMS Text Foldout */}
         <div className="mb-5">
           <button
+            type="button"
             onClick={() => setShowRawText(!showRawText)}
-            className="text-[10px] text-[#666] hover:text-[#aaa] font-mono uppercase tracking-wider flex items-center gap-1 transition-colors"
+            aria-expanded={showRawText}
+            className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-content-3 transition-colors hover:text-content-1"
           >
             {showRawText ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
             {showRawText ? 'Hide Raw Intercepted SMS' : 'View Intercepted SMS Text'}
           </button>
           {showRawText && (
-            <div className="mt-2 p-3 bg-carbon border border-[#222] rounded-xl text-[10px] font-mono text-[#888] leading-relaxed break-words">
+            <div className="mt-2 break-words rounded-xl border border-line bg-surface-2/60 p-3 text-[10px] leading-relaxed text-content-2">
               "{activeNotif.rawText}"
             </div>
           )}
         </div>
 
-        {/* 3 Prominent Confirmation Action Buttons */}
         <div className="grid grid-cols-3 gap-2.5">
           <button
+            type="button"
             onClick={() => void addPayment(activeNotif)}
             disabled={adding}
             aria-busy={adding}
-            className="py-2.5 bg-white text-black text-[11px] font-mono font-bold uppercase rounded-xl hover:bg-neutral-200 transition-colors flex items-center justify-center gap-1.5 shadow-md disabled:opacity-50"
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-500 to-indigo-600 py-2.5 text-[11px] font-bold uppercase tracking-wider text-white shadow-lg shadow-violet-500/25 transition hover:brightness-110 active:scale-[0.97] disabled:opacity-50"
           >
-            {adding ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Check className="w-3.5 h-3.5 text-black" />}
-            <span role={adding ? 'status' : undefined}>{adding ? 'Saving...' : 'ADD'}</span>
+            {adding ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Check className="w-3.5 h-3.5" aria-hidden="true" />}
+            <span role={adding ? 'status' : undefined}>{adding ? 'Saving...' : 'Add'}</span>
           </button>
 
           <button
+            type="button"
             disabled={adding}
             onClick={() => onConfirmEdit(activeNotif)}
-            className="py-2.5 border border-[#444] text-white text-[11px] font-mono font-bold uppercase rounded-xl hover:bg-surface-3 transition-colors flex items-center justify-center gap-1.5"
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-violet-500/40 bg-violet-500/10 py-2.5 text-[11px] font-bold uppercase tracking-wider text-violet-700 transition hover:bg-violet-500/20 active:scale-[0.97] disabled:opacity-50 dark:text-violet-200"
           >
-            <Edit3 className="w-3.5 h-3.5 text-red-400" />
-            EDIT
+            <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+            Edit
           </button>
 
           <button
+            type="button"
             disabled={adding}
             onClick={() => onIgnore(activeNotif.id)}
-            className="py-2.5 border border-[#333] text-[#777] text-[11px] font-mono font-bold uppercase rounded-xl hover:bg-surface-3 hover:text-white transition-colors flex items-center justify-center gap-1.5"
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-2/60 py-2.5 text-[11px] font-bold uppercase tracking-wider text-content-2 transition hover:bg-surface-3 hover:text-content-1 active:scale-[0.97] disabled:opacity-50"
           >
-            <X className="w-3.5 h-3.5 text-[#555]" />
-            IGNORE
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+            Ignore
           </button>
         </div>
-        {addError && <p role="alert" className="mt-2 text-xs text-red-400">{addError}</p>}
+        {addError && <p role="alert" className="mt-2 text-xs text-rose-600 dark:text-rose-400">{addError}</p>}
 
-        {/* Multi notification pagination indicator */}
         {notifications.length > 1 && (
-          <div className="flex justify-between items-center mt-4 pt-3 border-t border-line text-[10px] font-mono text-[#666]">
+          <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-[10px] text-content-3">
             <button
+              type="button"
               disabled={adding}
               onClick={() => setCurrentIndex((prev) => (prev > 0 ? prev - 1 : notifications.length - 1))}
-              className="hover:text-white transition-colors"
+              className="rounded-lg px-2 py-1 font-semibold text-content-2 transition-colors hover:bg-surface-2 hover:text-content-1 disabled:opacity-50"
             >
               ← Previous
             </button>
             <span>Notification {safeIndex + 1} of {notifications.length}</span>
             <button
+              type="button"
               disabled={adding}
               onClick={() => setCurrentIndex((prev) => (prev < notifications.length - 1 ? prev + 1 : 0))}
-              className="hover:text-white transition-colors"
+              className="rounded-lg px-2 py-1 font-semibold text-content-2 transition-colors hover:bg-surface-2 hover:text-content-1 disabled:opacity-50"
             >
               Next →
             </button>
