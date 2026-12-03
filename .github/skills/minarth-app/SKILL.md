@@ -33,7 +33,10 @@ behavior.
   files.
 - **Automation:** `.github/workflows/` owns Android builds, Pages deployment,
   Supabase function deployment and scheduled market-data work. `README.md`
-  documents operator setup and release requirements.
+  documents operator setup and release requirements. The functions workflow
+  pins the Supabase CLI and sets `SUPABASE_AUTH_ENABLED=false` on deploy so the
+  CLI skips `config.toml`'s Auth hook/CAPTCHA `env(...)` secrets; deploys never
+  push hosted Auth settings, so never add `config push` to that job.
 
 ## Important data and behavior contracts
 

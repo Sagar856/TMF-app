@@ -539,6 +539,11 @@ until all steps are ready; do not roll back by disabling the hook or CAPTCHA.
    or recovery links.
 3. Manually deploy `supabase functions deploy auth-email --no-verify-jwt
    --project-ref <ref>`; only the existing market function is auto-deployed.
+   Set `SUPABASE_AUTH_ENABLED=false` for that command only (bash: prefix the
+   command with it; PowerShell: set `$env:SUPABASE_AUTH_ENABLED='false'`, then
+   `Remove-Item Env:SUPABASE_AUTH_ENABLED` afterwards). Otherwise the CLI rejects the
+   unresolved `env(...)` hook/CAPTCHA values in `supabase/config.toml` before
+   uploading. Function deploys never change hosted Auth settings.
    Enable [Authentication → Hooks → Send Email](https://supabase.com/docs/guides/auth/auth-hooks/send-email-hook)
    (available on Free), selecting the HTTPS URL
    `https://<ref>.supabase.co/functions/v1/auth-email` and the matching signing

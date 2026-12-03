@@ -50,5 +50,8 @@ jobs:
         if: steps.project.outputs.ready == 'true'
         env:
           PROJECT_REF: ${{ steps.project.outputs.ref }}
+          # Function deploys never push hosted Auth settings, but the CLI still validates
+          # config.toml's Auth hook/CAPTCHA, whose secrets this job must not receive.
+          SUPABASE_AUTH_ENABLED: 'false'
         # --yes: CI has no terminal to answer the CLI's deploy confirmation prompt.
         run: supabase functions deploy market-quotes --project-ref "$PROJECT_REF" --use-api --yes
