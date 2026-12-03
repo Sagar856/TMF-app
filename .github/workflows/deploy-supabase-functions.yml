@@ -44,7 +44,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         if: steps.project.outputs.ready == 'true'
         with:
-          version: latest
+          # A pinned version avoids the GitHub API lookup that "latest" makes, which can hit rate limits.
+          version: 3.5.0
       - name: Deploy market-quotes
         if: steps.project.outputs.ready == 'true'
         env:
