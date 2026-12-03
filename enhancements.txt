@@ -87,6 +87,10 @@ Work on below tasks to the best of your intellegence & best corporate practices.
 6. There should nothing be opened or before authentication is completed for APP & web both, except sms parcer notifications, & app updates & budget alerts.
     -when I opens the app before allowing the permissions and going through walkthrough, it raised the notifications and budget alerts, notifications or alerts should be raised after that all process is completed.
 
+---Done --
+
+
+
 
 7. MINA should be able to make in app changes 
  and get data details as - recent transactions,
