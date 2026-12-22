@@ -50,7 +50,7 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({ onSave, 
 
   return (
     <div className="fixed inset-0 z-modal flex items-center justify-center bg-backdrop backdrop-blur-md p-4 font-mono">
-      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="passcode-setup-title" tabIndex={-1} className="w-full max-w-sm bg-surface-1 border border-line rounded-3xl p-6 text-content-1 shadow-2xl outline-none">
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="passcode-setup-title" tabIndex={-1} className="finance-dialog-glass w-full max-w-sm bg-surface-1 border border-line rounded-3xl p-6 text-content-1 shadow-2xl outline-none">
         <h3 id="passcode-setup-title" className="text-sm font-bold uppercase">Set App Passcode</h3>
         <p className="text-xs text-content-3 mt-2 mb-4">Choose and confirm a 4-6 digit PIN. Avoid repeated or sequential digits. App lock applies on the next launch.</p>
         <form onSubmit={handleSubmit} className="space-y-3">
@@ -59,14 +59,14 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({ onSave, 
             <input autoFocus type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={pin} disabled={saving}
               onChange={event => { setPin(event.target.value.replace(/\D/g, '')); setError(''); }}
               aria-invalid={weakReason ? true : undefined}
-              className="mt-1 w-full bg-surface-3 border border-line rounded-xl p-3 tracking-[0.3em] text-content-1 focus:outline-none focus:border-red-600" />
+              className="mt-1 w-full bg-surface-3 border border-line rounded-xl p-3 tracking-[0.3em] text-content-1 focus:outline-none focus:border-focus-accent" />
           </label>
           {weakReason && !error && <p className="text-[11px] text-amber-600 dark:text-amber-400">{weakReason}</p>}
           <label className="block text-xs">
             Confirm PIN
             <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={confirmation} disabled={saving}
               onChange={event => { setConfirmation(event.target.value.replace(/\D/g, '')); setError(''); }}
-              className="mt-1 w-full bg-surface-3 border border-line rounded-xl p-3 tracking-[0.3em] text-content-1 focus:outline-none focus:border-red-600" />
+              className="mt-1 w-full bg-surface-3 border border-line rounded-xl p-3 tracking-[0.3em] text-content-1 focus:outline-none focus:border-focus-accent" />
           </label>
           {error && <p role="alert" className="text-xs text-red-500 dark:text-red-400">{error}</p>}
           <div className="flex gap-2 pt-2">

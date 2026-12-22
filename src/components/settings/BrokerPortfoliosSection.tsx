@@ -550,7 +550,7 @@ export const BrokerPortfoliosSection: React.FC<BrokerPortfoliosSectionProps> = (
       {/* Manual Portfolio Modal */}
       {showLinkModal && (
         <div role="dialog" aria-modal="true" aria-labelledby="manual-portfolio-title" className="fixed inset-0 z-modal bg-backdrop backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-surface-1 border border-line p-5 sm:p-6 rounded-3xl max-w-md w-full shadow-2xl relative max-h-[92vh] overflow-y-auto space-y-4 text-content-1 font-mono">
+          <div className="finance-dialog-glass bg-surface-1 border border-line p-5 sm:p-6 rounded-3xl max-w-md w-full shadow-2xl relative max-h-[92vh] overflow-y-auto space-y-4 text-content-1 font-mono">
             <div className="flex justify-between items-center pb-3 border-b border-line">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-700/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400">

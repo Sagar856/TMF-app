@@ -244,7 +244,7 @@ export const InvestmentRedemptionModal: React.FC<InvestmentRedemptionModalProps>
       <div className="fixed inset-0 bg-backdrop backdrop-blur-xs transition-opacity" onClick={onClose} />
 
       {/* Modal Container */}
-      <div ref={dialogRef} tabIndex={-1} className="relative z-10 bg-surface-1 border border-line rounded-3xl p-5 sm:p-6 max-w-lg w-full text-content-1 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4 animate-in zoom-in-95 duration-150 outline-none">
+      <div ref={dialogRef} tabIndex={-1} className="finance-dialog-glass relative z-10 bg-surface-1 border border-line rounded-3xl p-5 sm:p-6 max-w-lg w-full text-content-1 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4 animate-in zoom-in-95 duration-150 outline-none">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[#222]">
           <div className="flex items-center gap-2">
@@ -344,7 +344,7 @@ export const InvestmentRedemptionModal: React.FC<InvestmentRedemptionModalProps>
                   value={redeemQuantity}
                   onWheel={(e) => (e.target as HTMLElement).blur()}
                   onChange={(e) => setRedeemQuantity(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-500"
+                  className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                   placeholder="e.g. 50"
                 />
                 <button
@@ -372,7 +372,7 @@ export const InvestmentRedemptionModal: React.FC<InvestmentRedemptionModalProps>
                   value={redemptionPrice}
                   onWheel={(e) => (e.target as HTMLElement).blur()}
                   onChange={(e) => setRedemptionPrice(e.target.value)}
-                  className="w-full pl-7 pr-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-500"
+                  className="w-full pl-7 pr-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
             </div>
@@ -390,7 +390,7 @@ export const InvestmentRedemptionModal: React.FC<InvestmentRedemptionModalProps>
                   value={charges}
                   onWheel={(e) => (e.target as HTMLElement).blur()}
                   onChange={(e) => setCharges(e.target.value)}
-                  className="w-full pl-7 pr-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-500"
+                  className="w-full pl-7 pr-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                   placeholder="0"
                 />
               </div>
@@ -411,7 +411,7 @@ export const InvestmentRedemptionModal: React.FC<InvestmentRedemptionModalProps>
                   value={taxPercent}
                   onWheel={(e) => (e.target as HTMLElement).blur()}
                   onChange={(e) => setTaxPercent(e.target.value)}
-                  className="w-full pl-7 pr-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-500"
+                  className="w-full pl-7 pr-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                   placeholder="0 (e.g. 15 for STCG)"
                 />
               </div>
@@ -424,7 +424,7 @@ export const InvestmentRedemptionModal: React.FC<InvestmentRedemptionModalProps>
                 type="date"
                 value={redemptionDate}
                 onChange={(e) => setRedemptionDate(e.target.value)}
-                className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-500"
+                className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
               />
             </div>
           </div>
@@ -437,7 +437,7 @@ export const InvestmentRedemptionModal: React.FC<InvestmentRedemptionModalProps>
             <select
               value={selectedAccountId}
               onChange={(e) => setSelectedAccountId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-500 cursor-pointer"
+              className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent cursor-pointer"
             >
               {/* Proceeds land in cash accounts; cards are listed last and marked. */}
               {[...accounts]
@@ -459,7 +459,7 @@ export const InvestmentRedemptionModal: React.FC<InvestmentRedemptionModalProps>
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Rebalancing portfolio into debt"
-              className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-500"
+              className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
             />
           </div>
         </div>

@@ -175,7 +175,7 @@ export const StockSelector: React.FC<StockSelectorProps> = ({
               }}
               placeholder="Search by company name, symbol or ISIN..."
               aria-label="Search stocks"
-              className="w-full pl-9 pr-3 py-2 bg-surface-2 border border-line rounded-xl text-xs text-white placeholder-content-3 focus:outline-none focus:border-red-500"
+              className="w-full pl-9 pr-3 py-2 bg-surface-2 border border-line rounded-xl text-xs text-white placeholder-content-3 focus:outline-none focus:border-focus-accent"
             />
           </div>
 

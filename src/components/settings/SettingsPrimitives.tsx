@@ -147,7 +147,7 @@ export const SettingSwitch: React.FC<SettingSwitchProps> = ({
     aria-busy={busy || undefined}
     disabled={disabled || busy}
     onClick={() => onChange(!checked)}
-    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-1 ${
+    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-1 ${
       checked ? SWITCH_ON[tone] : 'bg-slate-300 dark:bg-zinc-700'
     }`}
   >

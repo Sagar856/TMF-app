@@ -1066,6 +1066,24 @@ cryptographic proof of a bank message; keep reviewing payments before adding.
 On the web build (and iOS, not yet supported), this gracefully falls back to
 manual entry / the SMS Simulator — no crashes, no native calls attempted.
 
+### Quick record forms
+
+Open **Add** and swipe or scroll the glass record-type bar. It wraps in both
+directions and selects the type nearest the center. You can also tap a type or
+use the Left and Right arrow keys while the bar is focused. Tapping a type or
+pressing an arrow key glides the bar under its fixed center highlight, and the
+form slides in from that direction. All five Add/Edit
+forms use glass panels and controls in both themes. Tap a category, asset, or
+account to open its circular picker. Swipe up or down, scroll, or use the arrow keys to move one
+choice at a time; tap the highlighted pill to close it. For expenses and
+income, **Add a note** also supplies the displayed description when entered
+or edited. The app preserves the existing subcategory or picks a default for
+a new category. Date chips open a calendar, and **Calculate → Done** copies
+the result into the amount. Use **Cancel** next to Save to discard the form.
+Editable text and amount fields show the typing cursor without a focus box.
+Investments and loans can be saved without adjusting an account balance using
+the ledger switch.
+
 ### Cash withdrawals
 
 ATM / cash withdrawals are recorded as a **transfer** from the bank account to
@@ -1073,8 +1091,8 @@ a **Cash in Hand** account (type *Cash*, created automatically on first use)
 instead of being counted as spending. Cash counts towards net worth and liquid
 balance; spending it later is a normal expense from the Cash account. Captured
 notifications such as *"withdrawn at ATM"*, *"Cash withdrawal"* or *"NFS CASH WDL"*
-are detected automatically. For a manual entry, use **Add → Transfer between
-accounts** with **Cash in Hand** as the destination (offered even before a Cash
+are detected automatically. For a manual entry, use **Add → Transfer**
+with **Cash in Hand** as the destination (offered even before a Cash
 account exists). Re-run [`supabase_background_payments.sql`](supabase_background_payments.sql)
 so the background **Add** action also credits the Cash account.
 

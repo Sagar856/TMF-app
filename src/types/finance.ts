@@ -100,7 +100,9 @@ export type InvestmentType =
   | 'Gold'
   | 'Physical Gold'
   | 'Physical Silver'
-  | 'Real Estate';
+  | 'Real Estate'
+  | 'FD/Bonds'
+  | 'Other';
 
 
 export interface StockLot {

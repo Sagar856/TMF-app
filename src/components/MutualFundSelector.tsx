@@ -124,7 +124,7 @@ export const MutualFundSelector: React.FC<MutualFundSelectorProps> = ({
             onManualNameChange(e.target.value);
           }}
           placeholder="Search any fund, e.g. Parag Parikh Flexi Cap Direct"
-          className="w-full pl-9 pr-9 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+          className="w-full pl-9 pr-9 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
         />
         {status === 'loading' ? (
           <Loader2 className="w-3.5 h-3.5 text-[#888] absolute right-3 top-1/2 -translate-y-1/2 animate-spin" />

@@ -3528,7 +3528,7 @@ export default function App() {
               value={inputPasscode}
               onChange={(e) => setInputPasscode(e.target.value)}
               placeholder="••••"
-              className="w-full text-center tracking-[0.5em] text-2xl py-3 bg-obsidian border border-nothing rounded-2xl font-mono text-white focus:outline-none focus:border-red-600 disabled:opacity-40"
+              className="w-full text-center tracking-[0.5em] text-2xl py-3 bg-obsidian border border-nothing rounded-2xl font-mono text-white focus:outline-none focus:border-focus-accent disabled:opacity-40"
             />
 
             {passcodeOperationError && <p role="alert" className="text-xs text-red-400">{passcodeOperationError}</p>}

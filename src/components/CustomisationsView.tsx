@@ -644,7 +644,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={options.searchPlaceholder || "Search..."}
               aria-label={options.searchPlaceholder || 'Search'}
-              className="h-10 w-full pl-8 pr-7 bg-white dark:bg-surface-1 border border-slate-200 dark:border-[#222] rounded-xl text-xs font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-red-500 shadow-xs"
+              className="h-10 w-full pl-8 pr-7 bg-white dark:bg-surface-1 border border-slate-200 dark:border-[#222] rounded-xl text-xs font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-focus-accent shadow-xs"
             />
             <button
               type="button"
@@ -704,7 +704,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
             <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-content-3 pointer-events-none" />
             <input type="search" value={sectionSearch} onChange={event => setSectionSearch(event.target.value)}
               aria-label="Search categories and budgets settings" placeholder="Search for a setting..."
-              className="w-full h-10 pl-9 pr-3 rounded-lg bg-surface-2 text-xs text-content-1 border border-line focus:outline-none focus:border-red-500" />
+              className="w-full h-10 pl-9 pr-3 rounded-lg bg-surface-2 text-xs text-content-1 border border-line focus:outline-none focus:border-focus-accent" />
           </div>}
           <nav ref={sectionMenuRef} aria-label="Categories and budgets sections" className="rounded-2xl bg-surface-1 border border-line divide-y divide-[var(--border-nothing)] px-4">
             {sectionLinks.filter(link => `${link.label} ${link.keywords}`.toLowerCase().includes(menuSearch.trim().toLowerCase())).map(link => {
@@ -712,7 +712,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
               return (
                 <button key={link.id} data-section={link.id} type="button"
                   onClick={() => { setActiveTab(link.id); setSearchQuery(''); closeFilters(); setShowSectionMenu(false); }}
-                  className="flex w-full items-center gap-3 py-4 px-2 text-left text-sm text-content-1 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-red-500 cursor-pointer">
+                  className="flex w-full items-center gap-3 py-4 px-2 text-left text-sm text-content-1 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus-accent cursor-pointer">
                   <Icon aria-hidden="true" className="w-5 h-5 shrink-0" />
                   <span className="flex-1">{link.label}</span>
                   <span className="text-[10px] text-content-3">{link.id === 'budgets' ? (budgetSummary.totalAlerts > 0 ? `${budgetSummary.totalAlerts} alerts` : '') : link.id === 'categories' ? categories.length : link.id === 'accounts' ? accounts.length : smartRules.length}</span>
@@ -1402,7 +1402,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
             </div>
 
             {/* Quick Add Rule Form */}
-            <form onSubmit={handleAddSmartRule} className="pt-3 border-t border-slate-100 dark:border-[#222] grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <form onSubmit={handleAddSmartRule} className="finance-form-glass rounded-2xl border p-3 border-t border-slate-100 dark:border-[#222] grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div className="sm:col-span-1">
                 <label className="block text-[10px] text-slate-500 dark:text-[#777] uppercase font-bold mb-1">
                   Merchant / Keyword
@@ -1413,7 +1413,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
                   value={newRuleKeyword}
                   onChange={(e) => setNewRuleKeyword(e.target.value)}
                   placeholder="e.g. apple or blinkit"
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -1449,7 +1449,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
                   value={newRuleSubcat}
                   onChange={(e) => setNewRuleSubcat(e.target.value)}
                   placeholder="e.g. Groceries"
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -1510,7 +1510,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
             role="dialog" aria-modal="true" aria-labelledby="category-editor-title" tabIndex={-1}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col bg-white dark:bg-surface-1 border border-slate-200 dark:border-line p-4 sm:p-6 rounded-t-3xl sm:rounded-none sm:rounded-l-3xl max-w-lg w-full shadow-2xl max-h-[90dvh] sm:max-h-none overflow-hidden text-content-1"
+            className="finance-dialog-glass flex flex-col bg-white dark:bg-surface-1 border border-slate-200 dark:border-line p-4 sm:p-6 rounded-t-3xl sm:rounded-none sm:rounded-l-3xl max-w-lg w-full shadow-2xl max-h-[90dvh] sm:max-h-none overflow-hidden text-content-1"
           >
             <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-[#222]">
               <h3 id="category-editor-title" className="text-sm font-bold text-slate-900 dark:text-white uppercase flex items-center gap-2">
@@ -1587,7 +1587,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
                   value={catName}
                   onChange={(e) => setCatName(e.target.value)}
                   placeholder="e.g. Subscriptions or Gaming"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -1636,7 +1636,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
                       }
                     }}
                     placeholder="Type tag and press Add..."
-                    className="flex-1 px-3 py-2 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                    className="flex-1 px-3 py-2 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-focus-accent"
                   />
                   <button
                     type="button"
@@ -1677,7 +1677,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
                     value={catBudgetLimitInput}
                     onChange={(e) => setCatBudgetLimitInput(e.target.value)}
                     placeholder="e.g. 15000"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-focus-accent"
                   />
                   <div className="text-[10px] text-slate-400 mt-1">
                     Automatic 80% threshold alerts will trigger when spending crosses 80% of this value.
@@ -1715,7 +1715,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-white dark:bg-surface-1 border border-slate-200 dark:border-[#222] p-6 rounded-3xl max-w-md w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+            className="finance-dialog-glass bg-white dark:bg-surface-1 border border-slate-200 dark:border-[#222] p-6 rounded-3xl max-w-md w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
           >
             <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-[#222]">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase flex items-center gap-2">
@@ -1771,7 +1771,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
                   value={accName}
                   onChange={(e) => setAccName(e.target.value)}
                   placeholder="e.g. HDFC Salary Account or Amazon Pay ICICI"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -1786,7 +1786,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
                   value={accBankName}
                   onChange={(e) => setAccBankName(e.target.value)}
                   placeholder="e.g. HDFC, SBI, Kotak, ICICI, Paytm"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -1802,7 +1802,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
                     value={accLast4}
                     onChange={(e) => setAccLast4(e.target.value)}
                     placeholder="4666"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-focus-accent"
                   />
                 </div>
 
@@ -1815,7 +1815,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
                     value={accBalance}
                     onChange={(e) => setAccBalance(e.target.value)}
                     placeholder="50000"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-focus-accent"
                   />
                 </div>
               </div>
@@ -1832,7 +1832,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
                       value={accCreditLimit}
                       onChange={(e) => setAccCreditLimit(e.target.value)}
                       placeholder="200000"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-focus-accent"
                     />
                   </div>
 
@@ -1845,7 +1845,7 @@ export const CustomisationsView: React.FC<CustomisationsViewProps> = ({
                       value={accDueDate}
                       onChange={(e) => setAccDueDate(e.target.value)}
                       placeholder="15th"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-surface-1 border border-slate-200 dark:border-line rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-focus-accent"
                     />
                   </div>
                 </div>

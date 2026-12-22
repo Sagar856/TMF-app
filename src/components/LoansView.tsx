@@ -605,7 +605,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search person, notes..."
-              className="w-full pl-8 pr-8 py-1.5 bg-[#0a0a0a] border border-red-600/80 rounded-lg text-[11px] font-mono text-white placeholder-content-3 focus:outline-none focus:ring-1 focus:ring-red-500 shadow-inner"
+              className="w-full pl-8 pr-8 py-1.5 bg-[#0a0a0a] border border-red-600/80 rounded-lg text-[11px] font-mono text-white placeholder-content-3 focus:outline-none focus:ring-1 focus:ring-focus-accent shadow-inner"
             />
             <button
               type="button"
@@ -714,7 +714,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                 <select
                   value={selectedPerson}
                   onChange={(e) => setSelectedPerson(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 >
                   <option value="All">All Persons</option>
                   {uniquePersons.map((p) => (
@@ -732,7 +732,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                 <select
                   value={selectedType}
                   onChange={(e) => setSelectedType(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 >
                   <option value="All">All Types</option>
                   <option value="Lend">Lend</option>
@@ -747,7 +747,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                 <select
                   value={selectedStatus}
                   onChange={(e) => setSelectedStatus(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 >
                   <option value="All">All Statuses</option>
                   <option value="Open">Open</option>
@@ -1414,7 +1414,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                 <select
                   value={repayAccountId}
                   onChange={(e) => setRepayAccountId(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600 cursor-pointer"
+                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent cursor-pointer"
                 >
                   <option value="">-- Select Account --</option>
                   {accounts.map((acc) => (
@@ -1434,7 +1434,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                   required
                   value={repayDate}
                   onChange={(e) => setRepayDate(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -1449,7 +1449,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                   value={repayAmount}
                   onChange={(e) => setRepayAmount(e.target.value)}
                   placeholder="0.00"
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -1462,7 +1462,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                   value={repayNote}
                   onChange={(e) => setRepayNote(e.target.value)}
                   placeholder="e.g. Google Pay / Cash payment"
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -1528,7 +1528,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                 <select
                   value={settleAccountId}
                   onChange={(e) => setSettleAccountId(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs text-white focus:outline-none focus:border-red-600 cursor-pointer"
+                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent cursor-pointer"
                 >
                   <option value="">-- Select Account --</option>
                   {accounts.map((acc) => (
@@ -1573,7 +1573,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
       {/* ==================== EDIT LOAN MODAL ==================== */}
       {editModalLoan && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#111111] border border-[#222] p-5 sm:p-6 rounded-3xl max-w-sm w-full shadow-2xl relative">
+          <div className="finance-dialog-glass bg-[#111111] border border-[#222] p-5 sm:p-6 rounded-3xl max-w-sm w-full shadow-2xl relative">
             <div className="flex justify-between items-center mb-4 pb-3 border-b border-[#222]">
               <h3 className="text-xs font-mono font-bold text-white uppercase tracking-wider">
                 EDIT LOAN / LEND
@@ -1594,7 +1594,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                 <select
                   value={editType}
                   onChange={(e) => setEditType(e.target.value as 'loan' | 'lend')}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 >
                   <option value="lend">Lend (I gave)</option>
                   <option value="loan">Loan (I borrowed)</option>
@@ -1610,7 +1610,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                   required
                   value={editPerson}
                   onChange={(e) => setEditPerson(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -1624,7 +1624,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                   required
                   value={editTotalAmount}
                   onChange={(e) => setEditTotalAmount(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -1636,7 +1636,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                   type="date"
                   value={editDueDate}
                   onChange={(e) => setEditDueDate(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -1649,7 +1649,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
                   placeholder="Notes..."
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -1669,7 +1669,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
       {/* ==================== ADD NEW LOAN RECORD MODAL ==================== */}
       {isAddModalOpen && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-[#121217] border border-line p-5 sm:p-6 rounded-3xl max-w-lg w-full shadow-2xl relative max-h-[92vh] overflow-y-auto space-y-4 text-white font-mono">
+          <div className="finance-dialog-glass bg-[#121217] border border-line p-5 sm:p-6 rounded-3xl max-w-lg w-full shadow-2xl relative max-h-[92vh] overflow-y-auto space-y-4 text-white font-mono">
             <div className="flex justify-between items-center pb-3 border-b border-[#222]">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-red-950/70 border border-red-700/60 flex items-center justify-center text-red-400">
@@ -1701,7 +1701,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                 <select
                   value={loanStructure}
                   onChange={(e) => setLoanStructure(e.target.value as LoanStructure)}
-                  className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                 >
                   <option value="standard_emi">Standard EMI Loan (Principal + Interest)</option>
                   <option value="no_cost_emi">No-Cost EMI (0% Customer Interest / Discounted)</option>
@@ -1726,7 +1726,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                     placeholder="e.g. HDFC Bank, Amazon Pay, Rahul"
                     value={newPerson}
                     onChange={(e) => setNewPerson(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                   />
                   <datalist id="loan-person-suggestions">
                     {uniquePersons.map((person) => <option key={person} value={person} />)}
@@ -1741,7 +1741,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                     placeholder="e.g. Car Loan Creta, iPhone 16"
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                   />
                 </div>
               </div>
@@ -1759,7 +1759,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                     placeholder="e.g. 500000"
                     value={newTotalAmount}
                     onChange={(e) => setNewTotalAmount(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                   />
                 </div>
 
@@ -1774,7 +1774,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                       placeholder="e.g. 100000"
                       value={newDownPayment}
                       onChange={(e) => setNewDownPayment(e.target.value)}
-                      className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                      className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                     />
                   </div>
                 ) : (
@@ -1786,7 +1786,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                       type="date"
                       value={newDueDate}
                       onChange={(e) => setNewDueDate(e.target.value)}
-                      className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                      className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                     />
                   </div>
                 )}
@@ -1807,7 +1807,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                           placeholder="9.5"
                           value={newAnnualRate}
                           onChange={(e) => setNewAnnualRate(e.target.value)}
-                          className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                          className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                         />
                       </div>
                     ) : (
@@ -1834,7 +1834,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                         placeholder="12"
                         value={newTenureMonths}
                         onChange={(e) => setNewTenureMonths(e.target.value)}
-                        className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                        className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                       />
                     </div>
 
@@ -1846,7 +1846,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                         type="date"
                         value={newFirstInstallmentDate}
                         onChange={(e) => setNewFirstInstallmentDate(e.target.value)}
-                        className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                        className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                       />
                     </div>
 
@@ -1858,7 +1858,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                         id="new-loan-frequency"
                         value={newRepaymentFrequency}
                         onChange={(e) => setNewRepaymentFrequency(e.target.value as RepaymentFrequency)}
-                        className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                        className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                       >
                         <option value="Monthly">Monthly</option>
                         <option value="Quarterly">Quarterly (every 3 months)</option>
@@ -1879,7 +1879,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                         placeholder="0"
                         value={newProcessingFees}
                         onChange={(e) => setNewProcessingFees(e.target.value)}
-                        className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                        className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                       />
                     </div>
                     <div>
@@ -1892,7 +1892,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                         placeholder="0"
                         value={newDiscounts}
                         onChange={(e) => setNewDiscounts(e.target.value)}
-                        className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                        className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                       />
                     </div>
                   </div>
@@ -1908,7 +1908,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                       placeholder={emiPreview ? String(emiPreview.calculatedEmi) : 'Enter custom EMI amount'}
                       value={newManualEmi}
                       onChange={(e) => setNewManualEmi(e.target.value)}
-                      className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                      className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                     />
                   </div>
 
@@ -1982,7 +1982,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                 <select
                   value={newLinkedAccountId}
                   onChange={(e) => setNewLinkedAccountId(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600 cursor-pointer"
+                  className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent cursor-pointer"
                 >
                   <option value="">-- Select Account --</option>
                   {accounts.map((acc) => (
@@ -2013,7 +2013,7 @@ export const LoansView: React.FC<LoansViewProps> = ({
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
                   placeholder="Optional reference, account number, or warranty notes..."
-                  className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 

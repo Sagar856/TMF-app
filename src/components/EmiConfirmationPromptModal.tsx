@@ -142,7 +142,7 @@ export const EmiConfirmationPromptModal: React.FC<EmiConfirmationPromptModalProp
           <select
             value={selectedAccountId}
             onChange={(e) => setSelectedAccountId(e.target.value)}
-            className="w-full px-3 py-2 bg-surface-2 border border-line rounded-xl text-xs text-content-1 focus:outline-none focus:border-red-500 cursor-pointer"
+            className="w-full px-3 py-2 bg-surface-2 border border-line rounded-xl text-xs text-content-1 focus:outline-none focus:border-focus-accent cursor-pointer"
           >
             {accounts.map((acc) => (
               <option key={acc.id} value={acc.id} className="bg-surface-2 text-content-1">
@@ -162,7 +162,7 @@ export const EmiConfirmationPromptModal: React.FC<EmiConfirmationPromptModalProp
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="e.g. Bank ECS / Auto-debit confirmed"
-            className="w-full px-3 py-2 bg-surface-2 border border-line rounded-xl text-xs text-content-1 focus:outline-none focus:border-red-500"
+            className="w-full px-3 py-2 bg-surface-2 border border-line rounded-xl text-xs text-content-1 focus:outline-none focus:border-focus-accent"
           />
         </div>
 

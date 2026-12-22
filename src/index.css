@@ -5,7 +5,10 @@
 :root {
   --ui-category-accent: hsl(calc(256.571429 + var(--ui-hue-shift, 0)) 70.469799% 70.784314%);
   --ui-investment-accent: hsl(calc(258.311688 + var(--ui-hue-shift, 0)) 89.534884% 66.27451%);
+  --ui-focus-fallback: hsl(calc(256 + var(--ui-hue-shift, 0)) 85% 79%);
 }
+
+.light { --ui-focus-fallback: hsl(calc(259 + var(--ui-hue-shift, 0)) 47% 45%); }
 
 .settings-browser-tabs {
   display: flex;
@@ -75,7 +78,7 @@
 }
 
 .settings-browser-tab:focus-visible {
-  outline: 2px solid #ef4444;
+  outline: 2px solid var(--glass-accent, var(--ui-focus-fallback));
   outline-offset: -3px;
 }
 
@@ -140,6 +143,7 @@
   --color-line: var(--border-nothing);
   --color-line-strong: var(--border-light);
   --color-backdrop: var(--overlay-backdrop);
+  --color-focus-accent: var(--glass-accent, var(--ui-focus-fallback));
 }
 
 /* Stacking scale: nav < fab < popover < modal < toast */
@@ -205,7 +209,7 @@ body {
 }
 
 :focus-visible {
-  outline: 3px solid #fb7185 !important;
+  outline: 3px solid var(--glass-accent, var(--ui-focus-fallback)) !important;
   outline-offset: 3px;
 }
 
@@ -1243,14 +1247,23 @@ main:focus {
   -webkit-backdrop-filter: blur(30px) saturate(145%);
 }
 
-.app-viewport .finance-dialog-glass :is(input, select, textarea) {
+/* Inline form sections (for example Add goal) share the dialog field treatment. */
+.app-viewport .finance-form-glass {
+  border-color: var(--dashboard-glass-edge) !important;
+  background: var(--dashboard-inset-background) !important;
+  box-shadow: var(--dashboard-inset-shadow);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+}
+
+.app-viewport :is(.finance-dialog-glass, .finance-form-glass) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) {
   border-color: hsl(calc(222.857143 + var(--ui-hue-shift, 0)) 27.45098% 80% / 0.2) !important;
   background: linear-gradient(135deg, hsl(calc(221.25 + var(--ui-hue-shift, 0)) 53.333333% 5.882353% / 0.62), hsl(calc(222.5 + var(--ui-hue-shift, 0)) 30% 15.686275% / 0.48)) !important;
   color: hsl(calc(250 + var(--ui-hue-shift, 0)) 100% 97.647059%) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
 }
 
-.app-viewport .finance-dialog-glass :is(input, select, textarea):focus {
+.app-viewport :is(.finance-dialog-glass, .finance-form-glass) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):focus {
   border-color: hsl(calc(256.666667 + var(--ui-hue-shift, 0)) 100% 82.352941% / 0.72) !important;
   box-shadow: 0 0 0 3px hsl(calc(260.769231 + var(--ui-hue-shift, 0)) 52% 60.784314% / 0.18);
 }
@@ -1306,10 +1319,14 @@ main:focus {
   box-shadow: 0 28px 70px hsl(calc(257.368421 + var(--ui-hue-shift, 0)) 31.666667% 23.529412% / 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.94);
 }
 
-.light .app-viewport .finance-dialog-glass :is(input, select, textarea) {
+.light .app-viewport :is(.finance-dialog-glass, .finance-form-glass) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) {
   border-color: hsl(calc(258.26087 + var(--ui-hue-shift, 0)) 21.100917% 42.745098% / 0.22) !important;
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.82), hsl(calc(258.461538 + var(--ui-hue-shift, 0)) 41.935484% 93.921569% / 0.7)) !important;
   color: hsl(calc(224.117647 + var(--ui-hue-shift, 0)) 42.5% 15.686275%) !important;
+}
+
+.light .app-viewport .finance-form-glass {
+  border-color: hsl(calc(258.26087 + var(--ui-hue-shift, 0)) 21.100917% 42.745098% / 0.19) !important;
 }
 
 /* Let the expanded panel's gradient continue behind the recurring bill body. */
@@ -1889,7 +1906,7 @@ main:focus {
     }
 }
 .settings-glass [data-settings-search-target="true"] {
-    outline: 2px solid var(--color-red-500, #ef4444);
+    outline: 2px solid var(--glass-accent, var(--ui-focus-fallback));
     outline-offset: 4px;
     scroll-margin-block: 6rem;
 }

@@ -373,7 +373,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search account..."
-              className="w-full pl-8 pr-8 py-1.5 bg-[#0a0a0a] border border-red-600/80 rounded-lg text-[11px] font-mono text-white placeholder-content-3 focus:outline-none focus:ring-1 focus:ring-red-500 shadow-inner"
+              className="w-full pl-8 pr-8 py-1.5 bg-[#0a0a0a] border border-red-600/80 rounded-lg text-[11px] font-mono text-white placeholder-content-3 focus:outline-none focus:ring-1 focus:ring-focus-accent shadow-inner"
             />
             <button
               type="button"
@@ -1000,7 +1000,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   value={accName}
                   onChange={(e) => setAccName(e.target.value)}
                   placeholder="e.g. Kotak Mahindra Bank or ICICI Coral RuPay"
-                  className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-focus-accent"
                   required
                 />
               </div>
@@ -1015,7 +1015,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     value={bankName}
                     onChange={(e) => setBankName(e.target.value)}
                     placeholder="Kotak, HDFC, ICICI, Axis"
-                    className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-red-600"
+                    className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-focus-accent"
                     required
                   />
                 </div>
@@ -1027,7 +1027,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   <select
                     value={accType}
                     onChange={(e) => setAccType(e.target.value as AccountType)}
-                    className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-red-600"
+                    className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-focus-accent"
                   >
                     <option value="Bank">Bank Account</option>
                     <option value="Credit Card">Credit Card</option>
@@ -1049,7 +1049,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     onChange={(e) => setLast4(e.target.value)}
                     placeholder="4666 or 0001"
                     maxLength={4}
-                    className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-red-600"
+                    className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-focus-accent"
                     required
                   />
                 </div>
@@ -1063,7 +1063,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     value={balance}
                     onChange={(e) => setBalance(e.target.value)}
                     placeholder="185420"
-                    className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-red-600"
+                    className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-focus-accent"
                     required
                   />
                 </div>
@@ -1088,7 +1088,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                         value={creditLimit}
                         onChange={(e) => setCreditLimit(e.target.value)}
                         placeholder="300000"
-                        className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-red-600"
+                        className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-focus-accent"
                       />
                     </div>
 
@@ -1101,7 +1101,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                         value={approxMonthlyBill}
                         onChange={(e) => setApproxMonthlyBill(e.target.value)}
                         placeholder="28450"
-                        className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-red-600"
+                        className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-focus-accent"
                       />
                     </div>
                   </div>
@@ -1114,7 +1114,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       <select
                         value={cardNetwork}
                         onChange={(e) => setCardNetwork(e.target.value as any)}
-                        className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-red-600"
+                        className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-focus-accent"
                       >
                         <option value="Visa">Visa</option>
                         <option value="Mastercard">Mastercard</option>
@@ -1130,7 +1130,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       <select
                         value={cardTheme}
                         onChange={(e) => setCardTheme(e.target.value as any)}
-                        className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-red-600"
+                        className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-focus-accent"
                       >
                         <option value="silver">Silver Titanium</option>
                         <option value="dark">Obsidian Dark</option>
@@ -1151,7 +1151,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                         value={dueDate}
                         onChange={(e) => setDueDate(e.target.value)}
                         placeholder="15"
-                        className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-red-600"
+                        className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-focus-accent"
                       />
                     </div>
                   </div>
@@ -1165,7 +1165,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       value={cardHolderName}
                       onChange={(e) => setCardHolderName(e.target.value)}
                       placeholder="Name on card"
-                      className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-red-600"
+                      className="w-full px-3.5 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-white focus:outline-none focus:border-focus-accent"
                     />
                   </div>
                 </>

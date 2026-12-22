@@ -513,7 +513,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 aria-describedby={isSearching ? 'settings-search-status' : undefined}
                 aria-label="Search settings"
                 placeholder="Search settings..."
-                className="w-full h-10 pl-9 pr-10 rounded-lg bg-surface-2 text-xs text-content-1 border border-line focus:outline-none focus:border-red-500"
+                className="w-full h-10 pl-9 pr-10 rounded-lg bg-surface-2 text-xs text-content-1 border border-line focus:outline-none focus:border-focus-accent"
               />
               {settingsSearch && <button type="button" aria-label="Clear settings search" className="absolute right-0 top-0 h-10 w-10 flex items-center justify-center text-content-2 hover:text-content-1" onClick={() => {
                 changeSearch('');
@@ -572,7 +572,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }}>
             {searchResults.map(result => (
               <li key={result.id}>
-                <button type="button" data-settings-result={result.id} onClick={() => openSearchResult(result)} className="flex w-full items-center gap-3 px-4 py-4 text-left text-content-1 rounded-xl hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-red-500">
+                <button type="button" data-settings-result={result.id} onClick={() => openSearchResult(result)} className="flex w-full items-center gap-3 px-4 py-4 text-left text-content-1 rounded-xl hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus-accent">
                   <span className="min-w-0 flex-1 space-y-1">
                     <span className="block text-sm font-semibold">{result.title}</span>
                     <span className="block text-[11px] text-content-2">{result.path}</span>
@@ -601,7 +601,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   data-settings-group={group.id}
                   type="button"
                   onClick={() => setSelectedGroup(group.id)}
-                  className="flex w-full items-center gap-3 py-4 px-2 text-left text-sm text-content-1 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-red-500 cursor-pointer"
+                  className="flex w-full items-center gap-3 py-4 px-2 text-left text-sm text-content-1 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus-accent cursor-pointer"
                 >
                   <Icon aria-hidden="true" className="w-5 h-5 shrink-0" />
                   <span className="flex-1">{group.label}</span>
@@ -925,7 +925,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   >
                     <SegmentedControl<string>
                       ariaLabel="Auto-lock delay"
-                      className="w-full flex-wrap [&>button]:flex-1 [&>button]:min-h-11 [&>button]:justify-center [&>button]:whitespace-nowrap [&>button]:focus-visible:outline-none [&>button]:focus-visible:ring-2 [&>button]:focus-visible:ring-red-500"
+                      className="w-full flex-wrap [&>button]:flex-1 [&>button]:min-h-11 [&>button]:justify-center [&>button]:whitespace-nowrap [&>button]:focus-visible:outline-none [&>button]:focus-visible:ring-2 [&>button]:focus-visible:ring-focus-accent"
                       value={settings.autoLockMinutes === undefined ? 'never' : String(settings.autoLockMinutes)}
                       onChange={(v) => update({ autoLockMinutes: v === 'never' ? undefined : Number(v) })}
                       options={[

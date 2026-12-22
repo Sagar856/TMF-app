@@ -109,7 +109,11 @@ behavior.
   hidden tabs switch instantly. `Sidebar`/`BottomNav` share `navMotion.ts`
   (sliding `layoutId` pill and icon hop). Payment alerts in
   `NotificationPromptModal` use theme tokens (`surface`, `content`, `line`), not
-  dark-only colors. Test with `themeTransition.test.ts` and
+  dark-only colors. Shared focus outlines and the `focus-accent` utilities
+  use the palette-aware glass accent with a light/dark fallback; leave red
+  for error and danger states. Form modals use `finance-dialog-glass`;
+  inline form sections such as Add goal use `finance-form-glass`
+  (`index.css`); both style text fields but not checkboxes or radios. Test with `themeTransition.test.ts` and
   `AccessibilityRegression.test.tsx`, then check both themes in a browser.
 - Auth quotas live in `supabase_auth_security.sql` + the signed `auth-email` Send
   Email Hook, **not** in the client cooldown. Signup uses a disposable password,
@@ -140,6 +144,34 @@ behavior.
   `note` is separate. Its `category` and `subcategory` must be valid for the
   transaction type. Follow the existing mapping in `supabaseClient.ts` and
   `src/utils/paymentTransaction.ts`.
+- `EditTransactionModal` is the shared Add/Edit entry for expense, income,
+  transfer, investment and loan/lend. `QuickRecordFields` provides the wrapping
+  circular pickers, anchored local-date calendars and in-form calculator. Keep
+  actual account IDs, type-valid category names and existing save callbacks,
+  including the Cash in Hand transfer target, notification/edit prefills, and
+  optional investment/loan ledger entries. The scrollbar-free record row
+  wraps using repeated visual copies with one keyboard-accessible set;
+  scrolling selects the nearest center item and recenters after settling.
+  Taps/arrow keys smooth-scroll under a fixed center pill (`target` ref
+  suppresses selecting passed items), then rebase to the middle copy; the
+  form animates in the travel direction and Loan/Lend uses a sliding
+  `::before` indicator. Motion is skipped for reduced-motion users.
+  `QuickRecordForm.css` shares glass surfaces across the five form variants
+  and overrides the global `.light input` white fill and `.app-viewport
+  header` chrome so fields and the heading blend into their sections.
+  Wheel/drag gestures advance circular
+  pickers at a paced rate. Expense/income has one text field for note and
+  displayed description edits, with legacy titles and tags preserved when
+  the field is untouched. Subcategory stays on the record but has no picker:
+  preserve it for the same category, otherwise use the first configured
+  subcategory or General. `QuickRecordForm.css` gives editable text and number
+  fields caret-only focus in normal color modes. Keep focus outlines on
+  non-text controls, read-only fields and in forced colors. Specialized
+  portfolio and EMI editors are separate. Test `recordCalculator.test.ts` and
+  `TransactionLocation.regression.test.tsx`, then check each form with synthetic
+  records in a narrow browser viewport, including record-type wrap in both
+  directions, centered selection, light/dark glass surfaces, touch/wheel/keyboard,
+  calculator Done, dates, and the payload sent to each save callback.
 - Local persistence should use the existing safe-storage helpers in
   `src/utils/storage.ts`. Do not silently report a cloud operation as saved
   when it failed.

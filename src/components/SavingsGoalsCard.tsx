@@ -126,7 +126,7 @@ export const SavingsGoalsCard: React.FC<SavingsGoalsCardProps> = ({ goals, onCha
       </div>
 
       {isAddingGoal && (
-        <form onSubmit={handleAddGoal} className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl border border-[#26262a] bg-[#111113] p-3">
+        <form onSubmit={handleAddGoal} className="finance-form-glass mb-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl border border-[#26262a] bg-[#111113] p-3">
           <label className="text-[10px] text-[#aaa]">
             Goal name
             <input

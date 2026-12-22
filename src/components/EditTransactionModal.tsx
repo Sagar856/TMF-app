@@ -1,26 +1,26 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import {
-  Transaction,
-  Category,
-  FinancialAccount,
-  TransactionType,
-  PaymentSource,
-  LoanRecord,
-  InvestmentRecord,
-  InvestmentType,
-  LoanType,
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  Transaction, Category, FinancialAccount, TransactionType, LoanRecord, InvestmentRecord, InvestmentType, LoanType,
 } from '../types/finance';
-import { X, Plus, Sparkles, MapPin, Loader2 } from 'lucide-react';
+import {
+  ArrowLeftRight, Banknote, Bitcoin, Briefcase, Building2, Car, Code, Coffee, Coins, CreditCard,
+  FileText, Gem, Hash, HeartPulse, Info, Landmark, Loader2, LocateFixed, MapPin, PieChart,
+  QrCode, ShoppingBag, Sparkles, Store, Tag, TrendingUp, User, Wallet, X, Zap,
+} from 'lucide-react';
 import { suggestCategoryForTitle } from '../services/notification/CategoryClassifier';
 import { getCurrentDeviceLocation, isDeviceLocationPermissionGranted, requestDeviceLocationPermission } from '../services/locationService';
 import { PermissionDisclosureModal } from './PermissionDisclosureModal';
+import { RecordAmount, RecordDate, RecordLedgerSwitch, RecordText, RecordTypeRow, RecordWheel, type RecordOption } from './QuickRecordFields';
 import { newId } from '../utils/ids';
-import { todayLocalISO, currentMonthLocal, addDays, nowLocalTimeHHMM } from '../utils/dates';
+import { todayLocalISO, toLocalISODate, addDays, nowLocalTimeHHMM } from '../utils/dates';
 import { resolveAccountId } from '../utils/accountResolver';
 import { NEW_CASH_ACCOUNT_OPTION } from '../utils/cashAccount';
 import { useDialog } from '../hooks/useDialog';
+import { useMoneyFormatter } from '../hooks/useMoneyFormatter';
+import './QuickRecordForm.css';
 
-export type CategoryType = 'Expense' | 'Income' | 'Investment' | 'Loan & Lend' | 'Transfer';
+const recordTypes = ['Expense', 'Income', 'Transfer', 'Investment', 'Loan & Lend'] as const;
+export type CategoryType = typeof recordTypes[number];
 
 export interface TransferRequest {
   fromAccountId: string;
@@ -31,19 +31,39 @@ export interface TransferRequest {
   note?: string;
 }
 
-function parseNoteAndTags(rawNote?: string): { cleanNote: string; extractedTags: string[] } {
-  if (!rawNote) return { cleanNote: '', extractedTags: [] };
-  const match = rawNote.match(/\s*\[Tags:\s*(#[^\]]+)\]\s*$/i);
-  if (!match) {
-    return { cleanNote: rawNote, extractedTags: [] };
-  }
-  const tagsStr = match[1];
-  const extractedTags = tagsStr
-    .split(',')
-    .map((t) => t.trim().replace(/^#/, ''))
-    .filter(Boolean);
-  const cleanNote = rawNote.slice(0, match.index).trim();
-  return { cleanNote, extractedTags };
+const assetOptions: RecordOption<InvestmentType>[] = [
+  { value: 'Mutual Funds', label: 'Mutual Funds', icon: PieChart },
+  { value: 'Stocks', label: 'Stocks', icon: TrendingUp },
+  { value: 'FD/Bonds', label: 'FD/Bonds', icon: Landmark },
+  { value: 'Gold', label: 'Gold', icon: Gem },
+  { value: 'Crypto', label: 'Crypto', icon: Bitcoin },
+  { value: 'Real Estate', label: 'Real Estate', icon: Building2 },
+  { value: 'Other', label: 'Other', icon: Tag },
+];
+
+const categoryIcons: Record<string, typeof Tag> = {
+  Coffee, Car, ShoppingBag, Zap, HeartPulse, Briefcase, TrendingUp, Coins, PieChart, Code, Tag, CreditCard,
+};
+
+const accountIcons: Record<FinancialAccount['type'], typeof Tag> = {
+  Bank: Landmark, 'Credit Card': CreditCard, 'Debit Card': CreditCard, Cash: Banknote, 'Wallet/UPI': QrCode,
+};
+
+function parseNoteAndTags(rawNote?: string): { cleanNote: string; tagsSuffix: string } {
+  if (!rawNote) return { cleanNote: '', tagsSuffix: '' };
+  const match = rawNote.match(/\s*\[Tags:\s*#[^\]]+\]\s*$/i);
+  return match
+    ? { cleanNote: rawNote.slice(0, match.index).trim(), tagsSuffix: match[0].trim() }
+    : { cleanNote: rawNote, tagsSuffix: '' };
+}
+
+function readAmount(value: string) {
+  const decimal = value.trim().replace(/,/g, '');
+  return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(decimal) ? Number(decimal) : NaN;
+}
+
+function validDate(date: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && toLocalISODate(new Date(`${date}T00:00:00`)) === date;
 }
 
 interface EditTransactionModalProps {
@@ -62,187 +82,95 @@ interface EditTransactionModalProps {
 }
 
 export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
-  transaction,
-  categories,
-  accounts = [],
-  initialCategoryType,
-  onSave,
-  onAddInvestment,
-  onAddLoan,
-  onAddTransfer,
-  onClose,
-  currencySymbol,
-  locationTracking = false,
+  transaction, categories, accounts = [], initialCategoryType, onSave, onAddInvestment, onAddLoan, onAddTransfer, onClose,
+  currencySymbol, locationTracking = false,
 }) => {
-  const isEditingExisting = Boolean(transaction && transaction.id);
-
-  // Category Type selection: Expense, Income, Investment, Loan & Lend
-  const [categoryType, setCategoryType] = useState<CategoryType>(() => {
-    if (initialCategoryType) return initialCategoryType;
-    if (transaction?.type === 'credit') return 'Income';
-    return 'Expense';
-  });
-
-  // Filter categories strictly by current Category Type (Expense -> expense, Income -> income, Investment -> investment)
-  const filteredCategories = useMemo(() => {
-    const targetType = categoryType.toLowerCase();
-    return categories.filter((cat) => (cat.type || 'expense').toLowerCase() === targetType);
-  }, [categories, categoryType]);
-
-  // --- Transaction State (Expense / Income) ---
-  const [txDate, setTxDate] = useState<string>(
-    transaction?.date || todayLocalISO()
+  const isEditingExisting = Boolean(transaction?.id);
+  const [categoryType, setCategoryType] = useState<CategoryType>(
+    () => initialCategoryType || (transaction?.type === 'credit' ? 'Income' : 'Expense')
   );
-  const [txAmount, setTxAmount] = useState<string>(
-    transaction?.amount ? transaction.amount.toString() : ''
-  );
-  const [selectedCategory, setSelectedCategory] = useState<string>(() => {
-    const initType = (
-      initialCategoryType ||
-      (transaction?.type === 'credit' ? 'Income' : 'Expense')
-    ).toLowerCase();
-    
-    if (transaction?.category) {
-      const match = categories.find(
-        (c) =>
-          c.name.toLowerCase() === transaction.category!.toLowerCase() &&
-          (c.type || 'expense').toLowerCase() === initType
-      );
-      if (match) return match.name;
-    }
-    const relevant = categories.filter((c) => (c.type || 'expense').toLowerCase() === initType);
-    return relevant.length > 0 ? relevant[0].name : '';
-  });
+  const isTransaction = categoryType === 'Expense' || categoryType === 'Income';
+  const filteredCategories = useMemo(() => categories.filter(
+    (category) => (category.type || 'expense').toLowerCase() === categoryType.toLowerCase()
+  ), [categories, categoryType]);
 
-  const [selectedSubcategory, setSelectedSubcategory] = useState<string>(() => {
-    if (transaction?.subcategory) return transaction.subcategory;
-    const initType = (
-      initialCategoryType ||
-      (transaction?.type === 'credit' ? 'Income' : 'Expense')
-    ).toLowerCase();
-    const matchCat = categories.find(
-      (c) =>
-        c.name.toLowerCase() === (transaction?.category || '').toLowerCase() &&
-        (c.type || 'expense').toLowerCase() === initType
-    );
-    return matchCat?.subcategories?.[0] || 'General';
-  });
-
-  const [txType, setTxType] = useState<TransactionType>(
-    transaction?.type || (categoryType === 'Income' ? 'credit' : 'debit')
-  );
-  const [account, setAccount] = useState<string>(() => {
+  const [txDate, setTxDate] = useState(transaction?.date || todayLocalISO());
+  const [txAmount, setTxAmount] = useState(transaction?.amount?.toString() || '');
+  const initialCategory = filteredCategories.find((category) => category.name.toLowerCase() === transaction?.category?.toLowerCase())
+    || filteredCategories[0];
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory?.name || '');
+  const [txType, setTxType] = useState<TransactionType>(transaction?.type || (categoryType === 'Income' ? 'credit' : 'debit'));
+  const [account, setAccount] = useState(() => {
     const raw = transaction?.paymentMethod;
-    if (!raw) {
-      const def = accounts.find((a) => a.isDefault);
-      return def ? def.id : (accounts[0]?.id || 'Cash');
-    }
-    if (raw === 'Cash') return accounts.find((a) => a.type === 'Cash')?.id || raw;
+    if (!raw) return accounts.find((item) => item.isDefault)?.id || accounts[0]?.id || 'Cash';
+    if (raw === 'Cash') return accounts.find((item) => item.type === 'Cash')?.id || raw;
     if (raw === 'Other UPI') return raw;
-    if (accounts.some((a) => a.id === raw)) return raw;
-    const resolved = resolveAccountId(accounts, raw);
-    return resolved || raw;
+    return resolveAccountId(accounts, raw) || raw;
   });
-
-  const [payeeOrPayer, setPayeeOrPayer] = useState<string>(
-    transaction?.payeeOrPayer || ''
-  );
-
-  const [description, setDescription] = useState<string>(
-    transaction?.title || ''
-  );
-
+  const [payeeOrPayer, setPayeeOrPayer] = useState(transaction?.payeeOrPayer || '');
   const parsedNote = useMemo(() => parseNoteAndTags(transaction?.note), [transaction?.note]);
-  const notes = parsedNote.cleanNote;
-  const tags = parsedNote.extractedTags;
+  const initialNotes = parsedNote.cleanNote || transaction?.title || '';
+  const [notes, setNotes] = useState(initialNotes);
+  const [autoMatchedCategory, setAutoMatchedCategory] = useState<string | null>(null);
 
-  // --- Geolocation & Place State ---
-  const [place, setPlace] = useState<string>(transaction?.location?.name || '');
+  const [place, setPlace] = useState(transaction?.location?.name || '');
   const [coordinates, setCoordinates] = useState<{ lat: number; lng: number } | null>(
     transaction?.location ? { lat: transaction.location.lat, lng: transaction.location.lng } : null
   );
-  const [isLocating, setIsLocating] = useState<boolean>(false);
+  const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState('');
   const [showLocationPermission, setShowLocationPermission] = useState(false);
 
-  const refNumber = transaction?.refNumber || '';
-
-  // --- Investment State ---
-  const [invName, setInvName] = useState<string>('');
+  const [invName, setInvName] = useState('');
   const [invType, setInvType] = useState<InvestmentType>('Mutual Funds');
-  const [invAmount, setInvAmount] = useState<string>('');
-  const [invMarketValue, setInvMarketValue] = useState<string>('');
-  const [invDate, setInvDate] = useState<string>(todayLocalISO());
-  const [invNotes, setInvNotes] = useState<string>('');
-  const [invAccountId, setInvAccountId] = useState<string>(accounts[0]?.id || '');
-  const [invRecordLedger, setInvRecordLedger] = useState<boolean>(true);
+  const [invAmount, setInvAmount] = useState('');
+  const [invMarketValue, setInvMarketValue] = useState('');
+  const [invDate, setInvDate] = useState(todayLocalISO());
+  const [invNotes, setInvNotes] = useState('');
+  const [invAccountId, setInvAccountId] = useState(accounts[0]?.id || '');
+  const [invRecordLedger, setInvRecordLedger] = useState(true);
 
-  // --- Loan / Lend State ---
-  const [loanDate, setLoanDate] = useState<string>(todayLocalISO());
-  const [loanDueDate, setLoanDueDate] = useState<string>(() => addDays(todayLocalISO(), 30));
+  const [loanDate, setLoanDate] = useState(todayLocalISO());
+  const [loanDueDate, setLoanDueDate] = useState(() => addDays(todayLocalISO(), 30));
   const [loanType, setLoanType] = useState<LoanType>('loan');
-  const [loanPerson, setLoanPerson] = useState<string>('');
-  const [loanAmount, setLoanAmount] = useState<string>('');
-  const [loanAccountId, setLoanAccountId] = useState<string>(accounts[0]?.id || '');
-  const [loanRecordLedger, setLoanRecordLedger] = useState<boolean>(true);
-  const [loanNotes, setLoanNotes] = useState<string>('');
-  const [loanRefNum, setLoanRefNum] = useState<string>('NA');
+  const [loanPerson, setLoanPerson] = useState('');
+  const [loanAmount, setLoanAmount] = useState('');
+  const [loanAccountId, setLoanAccountId] = useState(accounts[0]?.id || '');
+  const [loanRecordLedger, setLoanRecordLedger] = useState(true);
+  const [loanNotes, setLoanNotes] = useState('');
+  const [loanRefNum, setLoanRefNum] = useState('');
 
-  const [autoMatchedCategory, setAutoMatchedCategory] = useState<string | null>(null);
-  const txTime = transaction?.time || nowLocalTimeHHMM();
-  const [formError, setFormError] = useState<string>('');
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const dialogRef = useDialog<HTMLDivElement>({ isOpen: true, onClose });
+  const hasCash = accounts.some((item) => item.type === 'Cash');
+  const [transferFrom, setTransferFrom] = useState(() =>
+    accounts.find((item) => item.isDefault)?.id || accounts.find((item) => item.type !== 'Credit Card')?.id || accounts[0]?.id || ''
+  );
+  const [transferTo, setTransferTo] = useState(() =>
+    accounts.find((item) => item.id !== transferFrom)?.id || (hasCash || !transferFrom ? '' : NEW_CASH_ACCOUNT_OPTION)
+  );
+  const [transferAmount, setTransferAmount] = useState('');
+  const [transferDate, setTransferDate] = useState(todayLocalISO());
+  const [transferNote, setTransferNote] = useState('');
 
-  // --- Transfer State ---
-  const cashAccounts = accounts.filter((a) => a.type !== 'Credit Card');
-  // With no Cash account yet, a withdrawal into a new "Cash in Hand" account is still a valid transfer target.
-  const canTransfer = accounts.length >= 2 || (accounts.length === 1 && !accounts.some((a) => a.type === 'Cash'));
-  const [transferFrom, setTransferFrom] = useState<string>(() => accounts.find((a) => a.isDefault)?.id || cashAccounts[0]?.id || '');
-  const [transferTo, setTransferTo] = useState<string>(() => {
-    const first = accounts.find((a) => a.isDefault)?.id || cashAccounts[0]?.id || '';
-    return accounts.find((a) => a.id !== first)?.id || (accounts.some((a) => a.type === 'Cash') ? '' : NEW_CASH_ACCOUNT_OPTION);
+  const [formError, setFormError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [activePicker, setActivePicker] = useState<string | null>(null);
+  const picker = { activePicker, setActivePicker };
+  const dialogRef = useDialog<HTMLDivElement>({
+    isOpen: true,
+    onClose: () => {
+      if (activePicker) {
+        dialogRef.current?.querySelector<HTMLButtonElement>('[data-record-picker-trigger][aria-expanded="true"]')?.focus();
+        setActivePicker(null);
+      } else if (calculatorOpen) {
+        setCalculatorOpen(false);
+        dialogRef.current?.querySelector<HTMLButtonElement>('.qr-calc-toggle')?.focus();
+      } else onClose();
+    },
   });
-  const [transferAmount, setTransferAmount] = useState<string>('');
-  const [transferDate, setTransferDate] = useState<string>(todayLocalISO());
-  const [transferNote, setTransferNote] = useState<string>('');
 
-  const handleSaveTransfer = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isSubmitting) return;
-    setFormError('');
-    const amount = Number(transferAmount.trim().replace(/,/g, ''));
-    if (!transferAmount.trim() || !Number.isFinite(amount) || amount <= 0) {
-      setFormError('Enter a transfer amount greater than zero.');
-      return;
-    }
-    if (!transferFrom || !transferTo) {
-      setFormError('Choose both the source and destination accounts.');
-      return;
-    }
-    if (transferFrom === transferTo) {
-      setFormError('Source and destination must be different accounts.');
-      return;
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(transferDate)) {
-      setFormError('Choose a valid date.');
-      return;
-    }
-    setIsSubmitting(true);
-    onAddTransfer?.({
-      fromAccountId: transferFrom,
-      toAccountId: transferTo,
-      amount,
-      date: transferDate,
-      time: nowLocalTimeHHMM(),
-      note: transferNote.trim() || undefined,
-    });
-    onClose();
-  };
-
-  // Retrieve current user location on modal open for new transaction only if locationTracking is enabled
   useEffect(() => {
-    if (!isEditingExisting && !transaction?.rawText && !coordinates && !place && locationTracking) {
+    if (isTransaction && !isEditingExisting && !transaction?.rawText && !coordinates && !place && locationTracking) {
       let isMounted = true;
       setIsLocating(true);
       isDeviceLocationPermissionGranted()
@@ -252,7 +180,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
             setShowLocationPermission(true);
             return null;
           }
-          return getCurrentDeviceLocation().then(loc => {
+          return getCurrentDeviceLocation().then((loc) => {
             if (isMounted && !loc) setLocationError('Could not detect a location. Check device location services, or enter a place manually.');
             return loc;
           });
@@ -260,8 +188,8 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
         .then((loc) => {
           if (!isMounted) return;
           setIsLocating(false);
-          if (loc && loc.formattedLocation) {
-            setPlace((prev) => (prev ? prev : loc.formattedLocation));
+          if (loc?.formattedLocation) {
+            setPlace((previous) => previous || loc.formattedLocation);
             setCoordinates({ lat: loc.lat, lng: loc.lng });
           }
         })
@@ -272,19 +200,16 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
             setLocationError('Could not detect a location. Check device location services and permission, or enter a place manually.');
           }
         });
-
-      return () => {
-        isMounted = false;
-      };
+      return () => { isMounted = false; setIsLocating(false); };
     }
-  }, [isEditingExisting, place, coordinates, locationTracking, transaction?.rawText]);
+  }, [isTransaction, isEditingExisting, place, coordinates, locationTracking, transaction?.rawText]);
 
-  const handleFetchCurrentLocation = async () => {
+  async function handleFetchCurrentLocation() {
     setLocationError('');
     setIsLocating(true);
     try {
       const loc = await getCurrentDeviceLocation();
-      if (loc && loc.formattedLocation) {
+      if (loc?.formattedLocation) {
         setPlace(loc.formattedLocation);
         setCoordinates({ lat: loc.lat, lng: loc.lng });
       } else {
@@ -296,17 +221,14 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
     } finally {
       setIsLocating(false);
     }
-  };
+  }
 
-  const handleRequestLocation = async () => {
-    if (await isDeviceLocationPermissionGranted()) {
-      await handleFetchCurrentLocation();
-      return;
-    }
-    setShowLocationPermission(true);
-  };
+  async function handleRequestLocation() {
+    if (await isDeviceLocationPermissionGranted()) await handleFetchCurrentLocation();
+    else setShowLocationPermission(true);
+  }
 
-  const handleAllowLocation = async () => {
+  async function handleAllowLocation() {
     setLocationError('');
     setIsLocating(true);
     try {
@@ -322,1047 +244,323 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
       setIsLocating(false);
       setShowLocationPermission(false);
     }
-  };
+  }
 
-  // Handle category type change: refresh/reset category selection
-  const handleCategoryTypeChange = (newType: CategoryType) => {
-    setCategoryType(newType);
-    if (newType === 'Income') {
-      setTxType('credit');
-    } else if (newType === 'Expense') {
-      setTxType('debit');
-    }
-
-    const relevantCats = categories.filter(
-      (c) => (c.type || 'expense').toLowerCase() === newType.toLowerCase()
-    );
-    if (relevantCats.length > 0) {
-      setSelectedCategory(relevantCats[0].name);
-      setSelectedSubcategory(relevantCats[0].subcategories?.[0] || 'General');
-    } else {
-      setSelectedCategory('');
-      setSelectedSubcategory('General');
-    }
-    setAutoMatchedCategory(null);
-  };
-
-  // Category lookups are scoped to the active type so an Income and an Expense
-  // category sharing a name never supply each other's subcategories.
-  const findCategoryInType = (catName: string) =>
-    filteredCategories.find((c) => c.name.toLowerCase() === catName.toLowerCase()) ||
-    categories.find((c) => c.name.toLowerCase() === catName.toLowerCase());
-
-  const handleCategoryChange = (catName: string) => {
-    setSelectedCategory(catName);
-    setAutoMatchedCategory(null);
-    const cat = findCategoryInType(catName);
-    const subs = cat?.subcategories || [];
-    if (subs.length > 0 && !subs.includes(selectedSubcategory)) {
-      setSelectedSubcategory(subs[0]);
-    } else if (subs.length === 0) {
-      setSelectedSubcategory('General');
-    }
-  };
-
-  const currentCategoryObj = useMemo(() => {
-    return (
-      filteredCategories.find((c) => c.name.toLowerCase() === selectedCategory.toLowerCase()) ||
-      categories.find((c) => c.name.toLowerCase() === selectedCategory.toLowerCase())
-    );
-  }, [categories, filteredCategories, selectedCategory]);
-
-  const subcategoryOptions = useMemo(() => {
-    const list = currentCategoryObj?.subcategories?.length
-      ? [...currentCategoryObj.subcategories]
-      : ['General'];
-    if (selectedSubcategory && !list.includes(selectedSubcategory)) {
-      list.unshift(selectedSubcategory);
-    }
-    return list;
-  }, [currentCategoryObj, selectedSubcategory]);
-
-  const handleDescriptionChange = (val: string) => {
-    setDescription(val);
-    if (!isEditingExisting) {
-      const match = suggestCategoryForTitle(val, txType);
-      if (match) {
-        const catExists = categories.some(
-          (c) =>
-            c.name.toLowerCase() === match.category.toLowerCase() &&
-            (c.type || 'expense').toLowerCase() === match.categoryType.toLowerCase()
-        );
-        if (catExists) {
-          if (match.categoryType !== categoryType) {
-            setCategoryType(match.categoryType);
-            if (match.categoryType === 'Income') setTxType('credit');
-            else if (match.categoryType === 'Expense') setTxType('debit');
-          }
-          setSelectedCategory(match.category);
-          setAutoMatchedCategory(match.category);
-          const matchedCatObj = categories.find(
-            (c) => c.name.toLowerCase() === match.category.toLowerCase()
-          );
-          if (matchedCatObj?.subcategories?.length) {
-            setSelectedSubcategory(matchedCatObj.subcategories[0]);
-          }
-        }
-      }
-    }
-  };
-
-  const handlePlaceChange = (val: string) => {
-    setPlace(val);
-    if (!isEditingExisting && !description) {
-      const match = suggestCategoryForTitle(val, txType);
-      if (match) {
-        const catExists = categories.some(
-          (c) =>
-            c.name.toLowerCase() === match.category.toLowerCase() &&
-            (c.type || 'expense').toLowerCase() === match.categoryType.toLowerCase()
-        );
-        if (catExists) {
-          if (match.categoryType !== categoryType) {
-            setCategoryType(match.categoryType);
-            if (match.categoryType === 'Income') setTxType('credit');
-            else if (match.categoryType === 'Expense') setTxType('debit');
-          }
-          setSelectedCategory(match.category);
-          setAutoMatchedCategory(match.category);
-          const matchedCatObj = categories.find(
-            (c) => c.name.toLowerCase() === match.category.toLowerCase()
-          );
-          if (matchedCatObj?.subcategories?.length) {
-            setSelectedSubcategory(matchedCatObj.subcategories[0]);
-          }
-        }
-      }
-    }
-  };
-
-  // Tag Handlers
-  // Save Handlers
-  const handleSaveTransaction = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isSubmitting) return;
+  function handleCategoryTypeChange(next: CategoryType) {
+    if (next === categoryType) return;
+    setCategoryType(next);
     setFormError('');
+    setActivePicker(null);
+    setCalculatorOpen(false);
+    if (next === 'Income' || next === 'Expense') {
+      setTxType(next === 'Income' ? 'credit' : 'debit');
+      const first = categories.find((category) => (category.type || 'expense').toLowerCase() === next.toLowerCase());
+      setSelectedCategory(first?.name || '');
+      setAutoMatchedCategory(null);
+    }
+  }
 
-    const numAmount = Number(txAmount.trim().replace(/,/g, ''));
-    if (!txAmount.trim() || !Number.isFinite(numAmount)) {
-      setFormError('Enter a valid amount.');
+  function chooseCategory(name: string) {
+    setSelectedCategory(name);
+    setAutoMatchedCategory(null);
+  }
+
+  function matchCategory(value: string) {
+    if (isEditingExisting) return;
+    const match = suggestCategoryForTitle(value, txType);
+    if (!match) return;
+    const category = categories.find((item) => item.name.toLowerCase() === match.category.toLowerCase() &&
+      (item.type || 'expense').toLowerCase() === match.categoryType.toLowerCase());
+    if (!category) return;
+    if (match.categoryType !== categoryType) {
+      setCategoryType(match.categoryType);
+      if (match.categoryType === 'Income' || match.categoryType === 'Expense') {
+        setTxType(match.categoryType === 'Income' ? 'credit' : 'debit');
+      }
+    }
+    setSelectedCategory(category.name);
+    setAutoMatchedCategory(category.name);
+  }
+
+  const isTransfer = categoryType === 'Transfer';
+  const isInvestment = categoryType === 'Investment';
+  const [amount, setAmount] = isTransaction ? [txAmount, setTxAmount]
+    : isTransfer ? [transferAmount, setTransferAmount]
+    : isInvestment ? [invAmount, setInvAmount] : [loanAmount, setLoanAmount];
+  const [date, setDate] = isTransaction ? [txDate, setTxDate]
+    : isTransfer ? [transferDate, setTransferDate]
+    : isInvestment ? [invDate, setInvDate] : [loanDate, setLoanDate];
+  const numericAmount = readAmount(amount);
+  const money = useMoneyFormatter();
+  const formatAmount = (value: number) => money(value, { symbol: currencySymbol, minimumFractionDigits: 0 });
+
+  const transferAccounts = accounts.map((item) => ({
+    value: item.id, label: item.name, detail: formatAmount(item.balance), icon: accountIcons[item.type] || Wallet,
+  }));
+  const destinationAccounts = transferAccounts
+    .filter((option) => option.value !== transferFrom)
+    .map((option) => accounts.find((item) => item.id === option.value)?.type === 'Credit Card'
+      ? { ...option, detail: 'Card bill payment' } : option);
+  if (!hasCash && accounts.length) destinationAccounts.push({
+    value: NEW_CASH_ACCOUNT_OPTION, label: 'Cash in Hand', detail: 'Cash withdrawal', icon: Banknote,
+  });
+
+  function handleSave(event: React.FormEvent) {
+    event.preventDefault();
+    if (isSubmitting || calculatorOpen) return;
+    setFormError('');
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setFormError('Enter an amount greater than zero.');
       return;
     }
-    if (numAmount <= 0) {
-      setFormError('Amount must be greater than zero.');
-      return;
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(txDate) || Number.isNaN(new Date(`${txDate}T00:00:00`).getTime())) {
+    if (!validDate(date)) {
       setFormError('Choose a valid date.');
       return;
     }
-    if (txTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(txTime)) {
-      setFormError('Time must be in HH:MM format.');
+    if (isTransaction) {
+      const time = transaction?.time || nowLocalTimeHHMM();
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+        setFormError('Time must be in HH:MM format.');
+        return;
+      }
+      const savedCategory = filteredCategories.find((category) => category.name === selectedCategory) || filteredCategories[0];
+      if (!savedCategory) {
+        setFormError(`Create an ${categoryType.toLowerCase()} category first.`);
+        return;
+      }
+      const sameCategory = savedCategory.name.toLowerCase() === transaction?.category?.toLowerCase()
+        && (transaction?.type === 'credit' ? 'Income' : 'Expense') === categoryType;
+      const notesChanged = notes.trim() !== initialNotes.trim();
+      // Older records can have a description distinct from their note.
+      const description = (notesChanged ? notes : transaction?.title || notes).trim();
+      const savedNote = notesChanged ? notes.trim() : parsedNote.cleanNote.trim();
+      setIsSubmitting(true);
+      onSave({
+        id: transaction?.id || newId('tx'), date, time, amount: numericAmount, type: txType,
+        category: savedCategory.name, subcategory: (sameCategory && transaction?.subcategory) || savedCategory.subcategories?.[0] || 'General',
+        title: description || payeeOrPayer.trim() || place.trim() || 'Transaction',
+        payeeOrPayer: payeeOrPayer.trim() || description || place.trim() || 'Merchant',
+        source: transaction?.source ?? (account === 'Other UPI' || account === 'UPI' ? 'UPI' : 'Manual'),
+        paymentMethod: account, refNumber: transaction?.refNumber?.trim() || undefined,
+        location: coordinates ? { ...coordinates, name: place.trim() || 'Location' } : undefined,
+        rawText: transaction?.rawText,
+        note: [savedNote, parsedNote.tagsSuffix].filter(Boolean).join(' ') || undefined,
+      });
+    } else if (isTransfer && onAddTransfer) {
+      if (!transferAccounts.some((item) => item.value === transferFrom) ||
+          !destinationAccounts.some((item) => item.value === transferTo)) {
+        setFormError('Choose different source and destination accounts.');
+        return;
+      }
+      setIsSubmitting(true);
+      onAddTransfer({ fromAccountId: transferFrom, toAccountId: transferTo, amount: numericAmount,
+        date, time: nowLocalTimeHHMM(), note: transferNote.trim() || undefined });
+    } else if (isInvestment && onAddInvestment) {
+      if (!invName.trim()) {
+        setFormError('Enter an investment or asset name.');
+        return;
+      }
+      const marketAmount = invMarketValue.trim() ? Number(invMarketValue) : numericAmount;
+      if (!Number.isFinite(marketAmount)) {
+        setFormError('Enter a valid current market value.');
+        return;
+      }
+      const currentValue = marketAmount;
+      setIsSubmitting(true);
+      onAddInvestment({
+        id: newId('inv'), name: invName.trim(), type: invType, amountInvested: numericAmount, currentValue,
+        returnsPercent: Number((((currentValue - numericAmount) / numericAmount) * 100).toFixed(2)),
+        date, linkedAccountId: invAccountId || undefined,
+        monthlyContributions: [{ month: date.slice(0, 7), amount: numericAmount }], notes: invNotes.trim(),
+      }, invAccountId || undefined, invRecordLedger);
+    } else if (categoryType === 'Loan & Lend' && onAddLoan) {
+      if (!loanPerson.trim() || !validDate(loanDueDate)) {
+        setFormError(!loanPerson.trim() ? 'Enter a person name.' : 'Choose a valid due date.');
+        return;
+      }
+      setIsSubmitting(true);
+      onAddLoan({
+        id: newId('loan'), title: `${loanType === 'loan' ? 'Borrowed from' : 'Lent to'} ${loanPerson.trim()}`,
+        personOrBank: loanPerson.trim(), type: loanType, totalAmount: numericAmount, remainingAmount: numericAmount,
+        startDate: date, dueDate: loanDueDate, linkedAccountId: loanAccountId || undefined,
+        status: 'active', repayments: [],
+        notes: `${loanNotes}${loanRefNum.trim() && loanRefNum.trim() !== 'NA' ? ` (Ref: ${loanRefNum.trim()})` : ''}`.trim(),
+      }, loanAccountId || undefined, loanRecordLedger);
+    } else {
+      setFormError('This record type is not available here.');
       return;
     }
-    if (filteredCategories.length === 0) {
-      setFormError(`Create a${categoryType === 'Income' ? 'n income' : 'n expense'} category first.`);
-      return;
-    }
-    setIsSubmitting(true);
-
-    const savedCategory =
-      selectedCategory || (filteredCategories.length > 0 ? filteredCategories[0].name : 'General');
-
-    const cleanNotesTrimmed = notes.trim();
-    const tagsSuffix = tags.length > 0 ? `[Tags: #${tags.join(', #')}]` : '';
-    const finalNote = cleanNotesTrimmed
-      ? tagsSuffix
-        ? `${cleanNotesTrimmed} ${tagsSuffix}`
-        : cleanNotesTrimmed
-      : tagsSuffix || undefined;
-
-    const savedSource: PaymentSource =
-      transaction?.source ?? (account === 'Other UPI' || account === 'UPI' ? 'UPI' : 'Manual');
-
-    const finalPayee =
-      payeeOrPayer.trim() || description.trim() || place.trim() || 'Merchant';
-
-    const savedTx: Transaction = {
-      id: transaction?.id || newId('tx'),
-      title: description.trim() || payeeOrPayer.trim() || place.trim() || 'Transaction',
-      amount: numAmount,
-      type: txType,
-      category: savedCategory,
-      subcategory: selectedSubcategory || 'General',
-      date: txDate,
-      time: txTime || transaction?.time || nowLocalTimeHHMM(),
-      source: savedSource,
-      payeeOrPayer: finalPayee,
-      paymentMethod: account,
-      refNumber: refNumber.trim() || undefined,
-      location: coordinates
-        ? {
-            lat: coordinates.lat,
-            lng: coordinates.lng,
-            name: place.trim() || 'Location',
-          }
-        : transaction?.location
-        ? {
-            lat: transaction.location.lat,
-            lng: transaction.location.lng,
-            name: place.trim() || 'Location',
-          }
-        : undefined,
-      rawText: transaction?.rawText,
-      note: finalNote,
-    };
-
-    onSave(savedTx);
     onClose();
-  };
+  }
 
-  const handleSaveInvestment = (e: React.FormEvent) => {
-    e.preventDefault();
-    const numInv = parseFloat(invAmount);
-    const numVal = parseFloat(invMarketValue) || numInv;
-
-    if (isNaN(numInv) || numInv <= 0) return;
-
-    const returnPct = parseFloat((((numVal - numInv) / numInv) * 100).toFixed(2));
-    const finalDate = invDate || todayLocalISO();
-    const invMonth = finalDate.substring(0, 7) || currentMonthLocal();
-
-    const newInv: InvestmentRecord = {
-      id: newId('inv'),
-      name: invName.trim() || 'New Investment',
-      type: invType,
-      amountInvested: numInv,
-      currentValue: numVal,
-      returnsPercent: returnPct,
-      date: finalDate,
-      linkedAccountId: invAccountId || undefined,
-      monthlyContributions: [{ month: invMonth, amount: numInv }],
-      notes: invNotes.trim(),
-    };
-
-    if (onAddInvestment) {
-      onAddInvestment(newInv, invAccountId || undefined, invRecordLedger);
-    }
-    onClose();
-  };
-
-  const handleSaveLoan = (e: React.FormEvent) => {
-    e.preventDefault();
-    const numAmount = parseFloat(loanAmount);
-    if (isNaN(numAmount) || numAmount <= 0 || !loanPerson.trim()) return;
-
-    const newLoan: LoanRecord = {
-      id: newId('loan'),
-      title: `${loanType === 'loan' ? 'Borrowed from' : 'Lent to'} ${loanPerson.trim()}`,
-      personOrBank: loanPerson.trim(),
-      type: loanType,
-      totalAmount: numAmount,
-      remainingAmount: numAmount,
-      startDate: loanDate,
-      dueDate: loanDueDate || addDays(loanDate, 30),
-      linkedAccountId: loanAccountId || undefined,
-      status: 'active',
-      repayments: [],
-      notes: `${loanNotes}${loanRefNum && loanRefNum !== 'NA' ? ` (Ref: ${loanRefNum})` : ''}`.trim(),
-    };
-
-    if (onAddLoan) {
-      onAddLoan(newLoan, loanAccountId || undefined, loanRecordLedger);
-    }
-    onClose();
-  };
+  const accountOptions: RecordOption[] = accounts.map((item) => ({
+    value: item.id, label: item.name,
+    detail: [item.bankName !== item.name ? item.bankName : '', item.accountNumberLast4 ? `••${item.accountNumberLast4}` : ''].filter(Boolean).join(' '),
+    icon: accountIcons[item.type] || Wallet,
+  }));
+  const paymentOptions = [...accountOptions];
+  if (!hasCash) paymentOptions.push({ value: 'Cash', label: 'Cash', icon: Banknote });
+  paymentOptions.push({ value: 'Other UPI', label: 'Other UPI', icon: QrCode });
+  if (!paymentOptions.some((option) => option.value === account)) paymentOptions.unshift({ value: account, label: account, icon: Wallet });
+  const linkOptions = [{ value: '', label: 'No linked account', icon: Wallet }, ...accountOptions];
+  const categoryOptions = filteredCategories.map((item) => ({
+    value: item.name, label: item.name, icon: Object.hasOwn(categoryIcons, item.iconName) ? categoryIcons[item.iconName] : Tag,
+  }));
+  const availableTypes = useMemo(() => recordTypes.filter((type) =>
+    type === 'Transfer' ? onAddTransfer && !isEditingExisting : type === 'Investment' ? onAddInvestment : type === 'Loan & Lend' ? onAddLoan : true
+  ), [onAddTransfer, isEditingExisting, onAddInvestment, onAddLoan]);
+  const formRef = useRef<HTMLFormElement>(null);
+  const shownType = useRef(categoryType);
+  useEffect(() => {
+    const previous = shownType.current;
+    shownType.current = categoryType;
+    const form = formRef.current;
+    if (previous === categoryType || !form?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const count = availableTypes.length;
+    const steps = (availableTypes.indexOf(categoryType) - availableTypes.indexOf(previous) + count) % count;
+    // Follow the shortest way round the looping type bar.
+    const direction = steps <= count / 2 ? 1 : -1;
+    form.getAnimations().forEach((animation) => animation.cancel());
+    form.animate([
+      { opacity: 0, transform: `translateX(${direction * 28}px)` },
+      { opacity: 1, transform: 'translateX(0)' },
+    ], { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  }, [categoryType, availableTypes]);
+  const title = isTransaction ? (isEditingExisting ? 'Edit Transaction' : 'Add Transaction')
+    : isTransfer ? 'Transfer' : isInvestment ? 'Log Investment' : 'Add Loan / Lend';
+  const action = isTransaction ? (isEditingExisting ? 'Save Changes' : categoryType === 'Income' ? 'Log Income' : 'Save Expense')
+    : isTransfer ? 'Record Transfer' : isInvestment ? 'Save Investment' : loanType === 'loan' ? 'Save Loan' : 'Save Lend';
+  const needsTransferAccount = isTransfer && (!transferAccounts.length || !destinationAccounts.length);
+  const canSwap = transferTo !== NEW_CASH_ACCOUNT_OPTION && transferTo !== transferFrom &&
+    accounts.some((item) => item.id === transferTo) && accounts.some((item) => item.id === transferFrom);
 
   return (
-    <div className="fixed inset-0 bg-backdrop backdrop-blur-md z-modal flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={isEditingExisting ? 'Edit transaction' : 'Add record'}
-        tabIndex={-1}
-        className="finance-dialog-glass bg-[#111111] border border-[#222] p-5 sm:p-6 rounded-3xl max-w-md w-full shadow-2xl relative my-auto outline-none"
-      >
-        {/* ==================== FORM FOR EXPENSE & INCOME ==================== */}
-        {(categoryType === 'Expense' || categoryType === 'Income') && (
-          <div className="space-y-4">
-            {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-[#222]">
-              <h3 className="text-xs font-mono font-bold text-white uppercase tracking-[0.25em]">
-                {isEditingExisting ? 'EDIT TRANSACTION' : 'ADD TRANSACTION'}
-              </h3>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close"
-                className="text-[#666] hover:text-white transition-colors p-1 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+    <div className="qr-backdrop fixed inset-0 bg-backdrop backdrop-blur-md z-modal">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="qr-dialog">
+        <header className="qr-header">
+          <h2>{title}</h2>
+          <button type="button" className="qr-icon" onClick={onClose} aria-label="Close dialog"><X /></button>
+        </header>
+        <RecordTypeRow options={availableTypes} value={categoryType} onChange={handleCategoryTypeChange} />
+        <form ref={formRef} className="qr-form" onSubmit={handleSave}>
+          <div className="qr-meta">
+            {!isTransaction && !isTransfer && !isInvestment && (
+              <div role="group" aria-label="Loan or lend type" className="qr-types qr-loan-types" data-value={loanType}>
+                <button type="button" aria-pressed={loanType === 'loan'} onClick={() => setLoanType('loan')}>Loan</button>
+                <button type="button" aria-pressed={loanType === 'lend'} onClick={() => setLoanType('lend')}>Lend</button>
+              </div>
+            )}
+            {isTransfer && <span className="qr-chip qr-mode"><ArrowLeftRight /> Between Accounts</span>}
+            {isInvestment && <span className="qr-chip qr-mode"><TrendingUp /> Investment</span>}
+            <div className="qr-dates">
+              <RecordDate {...picker} label={isInvestment ? 'Purchase date' : categoryType === 'Loan & Lend' ? 'Start date' : 'Date'}
+                value={date} onChange={(value) => {
+                  setDate(value);
+                  if (categoryType === 'Loan & Lend') setLoanDueDate(addDays(value, 30));
+                  setFormError('');
+                }} />
+              {categoryType === 'Loan & Lend' && <>
+                <span aria-hidden="true">→</span>
+                <RecordDate {...picker} label="Due date" value={loanDueDate} onChange={(value) => { setLoanDueDate(value); setFormError(''); }} />
+              </>}
             </div>
-
-            <form onSubmit={handleSaveTransaction} className="space-y-3.5 font-mono" noValidate>
-              {/* Date and amount are the only required entry fields. */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="tx-date" className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    DATE
-                  </label>
-                  <input
-                    id="tx-date"
-                    type="date"
-                    required
-                    value={txDate}
-                    onChange={(e) => { setTxDate(e.target.value); setFormError(''); }}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600 appearance-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="tx-amount" className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    AMOUNT ({currencySymbol})
-                  </label>
-                  <input
-                    id="tx-amount"
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0.01"
-                    required
-                    data-autofocus={isEditingExisting ? undefined : true}
-                    value={txAmount}
-                    onWheel={(e) => (e.target as HTMLElement).blur()}
-                    onChange={(e) => { setTxAmount(e.target.value); setFormError(''); }}
-                    placeholder="0.00"
-                    aria-invalid={formError ? true : undefined}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-sm font-mono font-bold text-white focus:outline-none focus:border-red-600"
-                  />
-                </div>
-              </div>
-
-              {/* Row 2: CATEGORY TYPE */}
-              <div>
-                <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                  CATEGORY TYPE
-                </label>
-                <select
-                  value={categoryType}
-                  onChange={(e) => handleCategoryTypeChange(e.target.value as CategoryType)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600 font-bold"
-                >
-                  <option value="Expense">Expense</option>
-                  <option value="Income">Income</option>
-                  <option value="Investment">Investment</option>
-                  <option value="Loan & Lend">Loan & Lend</option>
-                  {onAddTransfer && !isEditingExisting && <option value="Transfer">Transfer between accounts</option>}
-                </select>
-              </div>
-
-              {/* Row 3: CATEGORY */}
-              <div>
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider">
-                      CATEGORY
-                    </label>
-                    {autoMatchedCategory && selectedCategory === autoMatchedCategory && (
-                      <span className="inline-flex items-center gap-1 text-[8px] font-mono text-emerald-400 bg-emerald-950/40 px-1.5 py-0.5 rounded-full border border-emerald-800/60">
-                        <Sparkles className="w-2.5 h-2.5" />
-                        Auto
-                      </span>
-                    )}
-                  </div>
-                  {filteredCategories.length === 0 ? (
-                    <select
-                      disabled
-                      value=""
-                      className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-[#666] focus:outline-none cursor-not-allowed opacity-75"
-                    >
-                      <option value="" disabled>
-                        No categories available
-                      </option>
-                    </select>
-                  ) : (
-                    <select
-                      value={selectedCategory}
-                      onChange={(e) => handleCategoryChange(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                    >
-                      {filteredCategories.map((cat) => (
-                        <option key={cat.id} value={cat.name}>
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-
-              </div>
-
-              {/* Row 4: TYPE & ACCOUNT */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    TYPE
-                  </label>
-                  <select
-                    value={txType}
-                    onChange={(e) => setTxType(e.target.value as TransactionType)}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                  >
-                    <option value="debit">Debit (-)</option>
-                    <option value="credit">Credit (+)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    ACCOUNT / PAYMENT METHOD
-                  </label>
-                  <select
-                    value={account}
-                    onChange={(e) => setAccount(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                  >
-                    {accounts.length > 0 ? (
-                      <>
-                        <optgroup label="Bank Accounts">
-                          {accounts
-                            .filter((a) => a.type === 'Bank')
-                            .map((a) => (
-                              <option key={a.id} value={a.id}>
-                                {a.bankName} (**{a.accountNumberLast4}) - {a.name}
-                              </option>
-                            ))}
-                        </optgroup>
-                        <optgroup label="Credit Cards (CRED)">
-                          {accounts
-                            .filter((a) => a.type === 'Credit Card')
-                            .map((a) => (
-                              <option key={a.id} value={a.id}>
-                                {a.cardNetwork ? `${a.bankName} ${a.cardNetwork}` : a.bankName} (**{a.accountNumberLast4})
-                              </option>
-                            ))}
-                        </optgroup>
-                        <optgroup label="Wallets & UPI">
-                          {accounts
-                            .filter((a) => a.type === 'Wallet/UPI')
-                            .map((a) => (
-                              <option key={a.id} value={a.id}>
-                                {a.name}
-                              </option>
-                            ))}
-                        </optgroup>
-                        <optgroup label="General">
-                          {accounts
-                            .filter((a) => a.type === 'Cash')
-                            .map((a) => (
-                              <option key={a.id} value={a.id}>
-                                {a.name}
-                              </option>
-                            ))}
-                          {!accounts.some((a) => a.type === 'Cash') && <option value="Cash">Cash</option>}
-                          <option value="Other UPI">Other UPI</option>
-                        </optgroup>
-                      </>
-                    ) : (
-                      <>
-                        <option value="Cash">Cash</option>
-                        <option value="Other UPI">Other UPI</option>
-                      </>
-                    )}
-                  </select>
-                  {accounts.length === 0 && (
-                    <p className="mt-1 text-[10px] text-[#888] font-mono">
-                      Add an account under Accounts to track balances
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Row 5: PAYEE / MERCHANT */}
-              <div>
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    PAYEE / MERCHANT
-                  </label>
-                  <input
-                    type="text"
-                    value={payeeOrPayer}
-                    onChange={(e) => setPayeeOrPayer(e.target.value)}
-                    placeholder="e.g. Starbucks, Amazon, Landlord"
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                  />
-              </div>
-
-              {/* Row 6: DESCRIPTION */}
-              <div>
-                <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                  DESCRIPTION
-                </label>
-                <input
-                  type="text"
-                  value={description}
-                  onChange={(e) => handleDescriptionChange(e.target.value)}
-                  placeholder="e.g. Zomato dinner, Uber to airport, Amazon..."
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                />
-              </div>
-
-              {/* Row 7: PLACE */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider">
-                    PLACE
-                  </label>
-                  {isLocating && (
-                    <span className="inline-flex items-center gap-1 text-[9px] font-mono text-red-400">
-                      <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                      Detecting...
-                    </span>
-                  )}
-                </div>
-                <div className="relative flex items-center">
-                  <input
-                    type="text"
-                    value={place}
-                    onChange={(e) => handlePlaceChange(e.target.value)}
-                    placeholder={isLocating ? 'Detecting location...' : 'Where?'}
-                    className="w-full pl-3 pr-8 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600 truncate"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void handleRequestLocation()}
-                    disabled={isLocating}
-                    title="Detect current location"
-                    className="absolute right-2 p-1 text-[#666] hover:text-red-400 disabled:opacity-40 transition-colors cursor-pointer"
-                  >
-                    {isLocating ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-red-500" />
-                    ) : (
-                      <MapPin className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                </div>
-                {locationError && <p role="alert" className="mt-1 text-[10px] text-red-400">{locationError}</p>}
-              </div>
-
-              {formError && (
-                <p role="alert" className="text-[11px] text-red-400 bg-red-950/40 border border-red-800/60 rounded-xl px-3 py-2">
-                  {formError}
-                </p>
-              )}
-
-              {/* SAVE TRANSACTION Button */}
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full py-3 bg-red-600 hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-mono font-bold text-xs uppercase tracking-[0.15em] rounded-xl transition-colors cursor-pointer shadow-lg shadow-red-900/20"
-                >
-                  {isSubmitting ? 'SAVING…' : isEditingExisting ? 'SAVE CHANGES' : 'SAVE TRANSACTION'}
-                </button>
-              </div>
-            </form>
           </div>
-        )}
-
-        {/* ==================== FORM FOR INVESTMENT ==================== */}
-        {categoryType === 'Investment' && (
-          <div className="space-y-4">
-            {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-[#222]">
-              <h3 className="text-xs font-mono font-bold text-white uppercase tracking-[0.25em]">
-                LOG INVESTMENT RECORD
-              </h3>
-              <button
-                onClick={onClose}
-                className="text-[#666] hover:text-white transition-colors p-1"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveInvestment} className="space-y-3.5 font-mono">
-              {/* Row 1: CATEGORY TYPE */}
-              <div>
-                <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                  CATEGORY TYPE
-                </label>
-                <select
-                  value={categoryType}
-                  onChange={(e) => handleCategoryTypeChange(e.target.value as CategoryType)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600 font-bold"
-                >
-                  <option value="Expense">Expense</option>
-                  <option value="Income">Income</option>
-                  <option value="Investment">Investment</option>
-                  <option value="Loan & Lend">Loan & Lend</option>
-                  {onAddTransfer && !isEditingExisting && <option value="Transfer">Transfer between accounts</option>}
-                </select>
-              </div>
-
-              {/* Row 2: INVESTMENT / ASSET NAME */}
-              <div>
-                <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                  INVESTMENT / ASSET NAME
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Parag Parikh Flexi Cap Fund"
-                  value={invName}
-                  onChange={(e) => setInvName(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                />
-              </div>
-
-              {/* Row 3: ASSET CATEGORY & PURCHASE DATE */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    ASSET CATEGORY
-                  </label>
-                  <select
-                    value={invType}
-                    onChange={(e) => setInvType(e.target.value as InvestmentType)}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                  >
-                    <option value="Mutual Funds">Mutual Funds</option>
-                    <option value="Stocks">Stocks</option>
-                    <option value="Crypto">Crypto</option>
-                    <option value="Real Estate">Real Estate</option>
-                    <option value="Gold">Gold</option>
-                    <option value="FD/Bonds">FD/Bonds</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    PURCHASE DATE
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={invDate}
-                    onChange={(e) => setInvDate(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600 appearance-none"
-                  />
-                </div>
-              </div>
-
-              {/* Row 4: AMOUNT INVESTED & CURRENT MARKET VALUE */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    AMOUNT INVESTED ({currencySymbol})
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    placeholder="10000"
-                    value={invAmount}
-                    onChange={(e) => setInvAmount(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    CURRENT MARKET VALUE
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="Leave empty if same"
-                    value={invMarketValue}
-                    onChange={(e) => setInvMarketValue(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                  />
-                </div>
-              </div>
-
-              {/* Row 5: ACCOUNT */}
-              <div>
-                <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                  ACCOUNT
-                </label>
-                <select
-                  value={invAccountId}
-                  onChange={(e) => setInvAccountId(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600 cursor-pointer"
-                >
-                  <option value="">-- Select Account --</option>
-                  {accounts.map((acc) => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name} ({acc.bankName})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <label className="flex items-center gap-2 text-xs font-mono text-[#aaa] cursor-pointer pt-1">
-                <input
-                  type="checkbox"
-                  checked={invRecordLedger}
-                  onChange={(e) => setInvRecordLedger(e.target.checked)}
-                  className="accent-red-600 rounded bg-black border border-[#333] cursor-pointer"
-                />
-                <span className="text-[11px] text-white">Record in ledger & adjust account balance</span>
+          <RecordAmount
+            label={isInvestment ? 'Amount invested' : isTransfer ? 'Transfer amount' : 'Amount'}
+            badge={isTransaction ? (
+              <select aria-label="Debit or credit" value={txType} onChange={(event) => setTxType(event.target.value === 'credit' ? 'credit' : 'debit')}>
+                <option value="debit">DR (-)</option><option value="credit">CR (+)</option>
+              </select>
+            ) : isTransfer ? 'XFER' : isInvestment ? 'INVESTED' : loanType === 'loan' ? 'I BORROWED' : 'I LENT'}
+            tone={isTransaction ? txType : isTransfer ? undefined : isInvestment || loanType === 'loan' ? 'credit' : 'debit'}
+            currency={currencySymbol} value={amount} onChange={(value) => { setAmount(value); setFormError(''); }}
+            calculatorOpen={calculatorOpen}
+            setCalculatorOpen={(open) => { setActivePicker(null); setCalculatorOpen(open); }}
+            extra={isInvestment && (
+              <label className="qr-market qr-chip">Current value: <span aria-hidden="true">{currencySymbol}</span>
+                <input type="number" step="0.01" inputMode="decimal" aria-label="Current market value"
+                  placeholder="Same as invested" value={invMarketValue} onChange={(event) => setInvMarketValue(event.target.value)} />
               </label>
-
-              {/* Row 6: NOTES */}
-              <div>
-                <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                  NOTES
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Monthly SIP on 10th"
-                  value={invNotes}
-                  onChange={(e) => setInvNotes(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                />
+            )}>
+            {isTransaction ? <>
+              <div className="qr-route">
+                <RecordWheel {...picker} label="Category" value={selectedCategory} options={categoryOptions}
+                  onChange={chooseCategory} placeholder="No categories available" fallbackIcon={Tag} />
+                <RecordWheel {...picker} label="Account" side="right" value={account} options={paymentOptions}
+                  onChange={setAccount} placeholder="Choose account" fallbackIcon={Wallet} />
               </div>
-
-              {/* SAVE INVESTMENT Button */}
-              <div className="pt-2 flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-3 bg-[#1a1a1a] border border-[#333] hover:bg-surface-3 text-white font-mono text-xs uppercase rounded-xl transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-3 bg-red-600 hover:bg-red-700 text-white font-mono font-bold text-xs uppercase tracking-[0.1em] rounded-xl transition-colors cursor-pointer shadow-lg shadow-red-900/20"
-                >
-                  SAVE INVESTMENT
-                </button>
+              <div className="qr-secondary">
+                {autoMatchedCategory === selectedCategory && <span className="qr-chip"><Sparkles /> Auto</span>}
+                {!accounts.length && <small>Add an account to track balances.</small>}
               </div>
-            </form>
-          </div>
-        )}
-
-        {/* ==================== FORM FOR LOAN & LEND ==================== */}
-        {/* ==================== FORM FOR ACCOUNT TRANSFER ==================== */}
-        {categoryType === 'Transfer' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#222]">
-              <h3 className="text-xs font-mono font-bold text-white uppercase tracking-[0.25em]">TRANSFER BETWEEN ACCOUNTS</h3>
-              <button type="button" onClick={onClose} aria-label="Close" className="text-[#666] hover:text-white transition-colors p-1 cursor-pointer">
-                <X className="w-4 h-4" />
+              <div className="qr-details">
+                <RecordText label="Payee or merchant" icon={Store} value={payeeOrPayer} onChange={setPayeeOrPayer} />
+                <RecordText label="Add a note" icon={FileText} value={notes}
+                  onChange={(value) => { setNotes(value); matchCategory(value); }} />
+                <RecordText label="Place" icon={MapPin} value={place} placeholder={isLocating ? 'Detecting location...' : 'Where?'}
+                  onChange={(value) => { setPlace(value); if (!notes) matchCategory(value); }}
+                  action={<button type="button" className="qr-locate qr-icon" disabled={isLocating}
+                    aria-label="Detect current location" onClick={() => void handleRequestLocation()}>
+                    {isLocating ? <Loader2 className="animate-spin" /> : <LocateFixed />}
+                  </button>} />
+              </div>
+              {locationError && <p role="alert" className="qr-error">{locationError}</p>}
+            </> : isTransfer ? <>
+              <div className="qr-route">
+                <RecordWheel {...picker} label="From" value={transferFrom} options={transferAccounts}
+                  onChange={(value) => {
+                    if (value === transferTo) setTransferTo(transferFrom);
+                    setTransferFrom(value);
+                    setFormError('');
+                  }} placeholder="Choose source" fallbackIcon={Landmark} />
+                <button type="button" className="qr-icon qr-swap" disabled={!canSwap} aria-label="Swap from and to accounts"
+                  onClick={() => { setTransferFrom(transferTo); setTransferTo(transferFrom); setFormError(''); }}><ArrowLeftRight /></button>
+                <RecordWheel {...picker} label="To" side="right" value={transferTo} options={destinationAccounts}
+                  onChange={(value) => { setTransferTo(value); setFormError(''); }} placeholder="Choose destination" fallbackIcon={Landmark} />
+              </div>
+              <div className="qr-details">
+                <RecordText label="Note (optional)" placeholder="Note (e.g. credit card bill)" icon={FileText}
+                  value={transferNote} onChange={setTransferNote} />
+              </div>
+              <p className="qr-help"><Info aria-hidden="true" /> Adjusts both balances without counting as income or spending. Transfers to a credit card record a bill payment.</p>
+            </> : isInvestment ? <>
+              <div className="qr-route">
+                <RecordWheel {...picker} label="Asset" value={invType} options={assetOptions}
+                  onChange={setInvType} placeholder="Choose asset" fallbackIcon={PieChart} />
+                <RecordWheel {...picker} label="Account" side="right" value={invAccountId} options={linkOptions}
+                  onChange={setInvAccountId} placeholder="Choose account" fallbackIcon={Wallet} />
+              </div>
+              <div className="qr-details">
+                <RecordText label="Investment or asset name" icon={Wallet} required value={invName} onChange={setInvName} />
+                <RecordText label="Notes" icon={FileText} value={invNotes} onChange={setInvNotes} />
+                <RecordLedgerSwitch checked={invRecordLedger} onChange={setInvRecordLedger} />
+              </div>
+            </> : <>
+              <div className="qr-route">
+                <RecordWheel {...picker} label="Account" value={loanAccountId} options={linkOptions}
+                  onChange={setLoanAccountId} placeholder="Choose account" fallbackIcon={Wallet} />
+              </div>
+              <div className="qr-details">
+                <RecordText label="Person name" icon={User} required value={loanPerson} onChange={setLoanPerson} />
+                <RecordText label="Description or notes" icon={FileText} value={loanNotes} onChange={setLoanNotes} />
+                <RecordText label="Reference # (optional)" icon={Hash} value={loanRefNum} onChange={setLoanRefNum} />
+                <RecordLedgerSwitch checked={loanRecordLedger} onChange={setLoanRecordLedger} />
+              </div>
+            </>}
+            {formError && <p role="alert" className="qr-error">{formError}</p>}
+            <footer className="qr-actions">
+              <button type="button" className="qr-cancel" onClick={onClose}>Cancel</button>
+              <button type="submit" className="qr-save" disabled={isSubmitting || needsTransferAccount}>
+                {needsTransferAccount ? 'Add an account first' : isSubmitting ? 'Saving…'
+                  : `${action} · ${formatAmount(Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : 0)}`}
               </button>
-            </div>
-
-            <form onSubmit={handleSaveTransfer} className="space-y-3.5 font-mono" noValidate>
-              <div>
-                <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">CATEGORY TYPE</label>
-                <select
-                  value={categoryType}
-                  onChange={(e) => handleCategoryTypeChange(e.target.value as CategoryType)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600 font-bold"
-                >
-                  <option value="Expense">Expense</option>
-                  <option value="Income">Income</option>
-                  <option value="Investment">Investment</option>
-                  <option value="Loan & Lend">Loan & Lend</option>
-                  <option value="Transfer">Transfer between accounts</option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="transfer-from" className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">FROM</label>
-                  <select
-                    id="transfer-from"
-                    value={transferFrom}
-                    onChange={(e) => { setTransferFrom(e.target.value); setFormError(''); }}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                  >
-                    {accounts.map((a) => (
-                      <option key={a.id} value={a.id}>{a.name} · {currencySymbol}{a.balance.toLocaleString()}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="transfer-to" className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">TO</label>
-                  <select
-                    id="transfer-to"
-                    value={transferTo}
-                    onChange={(e) => { setTransferTo(e.target.value); setFormError(''); }}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                  >
-                    {accounts.map((a) => (
-                      <option key={a.id} value={a.id} disabled={a.id === transferFrom}>
-                        {a.name}{a.type === 'Credit Card' ? ' (card bill payment)' : ''}
-                      </option>
-                    ))}
-                    {!accounts.some((a) => a.type === 'Cash') && (
-                      <option value={NEW_CASH_ACCOUNT_OPTION}>Cash in Hand (cash withdrawal)</option>
-                    )}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="transfer-amount" className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">AMOUNT ({currencySymbol})</label>
-                  <input
-                    id="transfer-amount"
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0.01"
-                    data-autofocus
-                    value={transferAmount}
-                    onWheel={(e) => (e.target as HTMLElement).blur()}
-                    onChange={(e) => { setTransferAmount(e.target.value); setFormError(''); }}
-                    placeholder="0.00"
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-sm font-mono font-bold text-white focus:outline-none focus:border-red-600"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="transfer-date" className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">DATE</label>
-                  <input
-                    id="transfer-date"
-                    type="date"
-                    value={transferDate}
-                    onChange={(e) => { setTransferDate(e.target.value); setFormError(''); }}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600 appearance-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="transfer-note" className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">NOTE (OPTIONAL)</label>
-                <input
-                  id="transfer-note"
-                  type="text"
-                  value={transferNote}
-                  onChange={(e) => setTransferNote(e.target.value)}
-                  placeholder="e.g. Credit card bill, moving to savings"
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                />
-              </div>
-
-              <p className="text-[10px] text-[#777] leading-relaxed">
-                Transfers move money between your own accounts. They adjust both balances but are <span className="text-white">not</span> counted as income or spending.
-                Transferring to a credit card records a bill payment that reduces the card's outstanding balance.
-              </p>
-
-              {formError && (
-                <p role="alert" className="text-[11px] text-red-400 bg-red-950/40 border border-red-800/60 rounded-xl px-3 py-2">{formError}</p>
-              )}
-
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !canTransfer}
-                  className="w-full py-3 bg-red-600 hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-mono font-bold text-xs uppercase tracking-[0.15em] rounded-xl transition-colors cursor-pointer shadow-lg shadow-red-900/20"
-                >
-                  {!canTransfer ? 'ADD AN ACCOUNT FIRST' : isSubmitting ? 'SAVING…' : 'RECORD TRANSFER'}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {categoryType === 'Loan & Lend' && (
-          <div className="space-y-4">
-            {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-[#222]">
-              <h3 className="text-xs font-mono font-bold text-white uppercase tracking-[0.25em]">
-                ADD LOAN/LEND
-              </h3>
-              <button
-                onClick={onClose}
-                className="text-[#666] hover:text-white transition-colors p-1"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveLoan} className="space-y-3.5 font-mono">
-              {/* Row 1: CATEGORY TYPE */}
-              <div>
-                <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                  CATEGORY TYPE
-                </label>
-                <select
-                  value={categoryType}
-                  onChange={(e) => handleCategoryTypeChange(e.target.value as CategoryType)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600 font-bold"
-                >
-                  <option value="Expense">Expense</option>
-                  <option value="Income">Income</option>
-                  <option value="Investment">Investment</option>
-                  <option value="Loan & Lend">Loan & Lend</option>
-                  {onAddTransfer && !isEditingExisting && <option value="Transfer">Transfer between accounts</option>}
-                </select>
-              </div>
-
-              {/* Row 2: START DATE & DUE DATE */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    START DATE
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={loanDate}
-                    onChange={(e) => {
-                      setLoanDate(e.target.value);
-                      setLoanDueDate(addDays(e.target.value, 30));
-                    }}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600 appearance-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    DUE DATE
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={loanDueDate}
-                    onChange={(e) => setLoanDueDate(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600 appearance-none"
-                  />
-                </div>
-              </div>
-
-              {/* Row 3: TYPE & PERSON */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    TYPE
-                  </label>
-                  <select
-                    value={loanType}
-                    onChange={(e) => setLoanType(e.target.value as LoanType)}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                  >
-                    <option value="loan">Loan (I borrowed)</option>
-                    <option value="lend">Lend (I gave)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    PERSON
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={loanPerson}
-                    onChange={(e) => setLoanPerson(e.target.value)}
-                    placeholder="Type name..."
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                  />
-                </div>
-              </div>
-
-              {/* Row 4: AMOUNT & ACCOUNT */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    AMOUNT ({currencySymbol})
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    value={loanAmount}
-                    onChange={(e) => setLoanAmount(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                    ACCOUNT
-                  </label>
-                  <select
-                    value={loanAccountId}
-                    onChange={(e) => setLoanAccountId(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600 cursor-pointer"
-                  >
-                    <option value="">-- Select Account --</option>
-                    {accounts.map((acc) => (
-                      <option key={acc.id} value={acc.id}>
-                        {acc.name} ({acc.bankName})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 text-xs font-mono text-[#aaa] cursor-pointer pt-1">
-                <input
-                  type="checkbox"
-                  checked={loanRecordLedger}
-                  onChange={(e) => setLoanRecordLedger(e.target.checked)}
-                  className="accent-red-600 rounded bg-black border border-[#333] cursor-pointer"
-                />
-                <span className="text-[11px] text-white">Record in ledger & adjust account balance</span>
-              </label>
-
-              {/* Row 5: DESCRIPTION */}
-              <div>
-                <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                  DESCRIPTION
-                </label>
-                <input
-                  type="text"
-                  value={loanNotes}
-                  onChange={(e) => setLoanNotes(e.target.value)}
-                  placeholder="Notes..."
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                />
-              </div>
-
-              {/* Row 6: REFERENCE # */}
-              <div>
-                <label className="block text-[9px] font-mono font-bold text-[#777] uppercase tracking-wider mb-1">
-                  REFERENCE #
-                </label>
-                <input
-                  type="text"
-                  value={loanRefNum}
-                  onChange={(e) => setLoanRefNum(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
-                />
-              </div>
-
-              {/* SAVE LOAN/LEND Button */}
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  className="w-full py-3 bg-red-600 hover:bg-red-700 text-white font-mono font-bold text-xs uppercase tracking-[0.15em] rounded-xl transition-colors cursor-pointer shadow-lg shadow-red-900/20"
-                >
-                  SAVE LOAN/LEND
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
+            </footer>
+          </RecordAmount>
+        </form>
       </div>
       {showLocationPermission && (
-        <PermissionDisclosureModal
-          permission="location"
-          busy={isLocating}
-          onAllow={() => void handleAllowLocation()}
-          onCancel={() => { if (!isLocating) setShowLocationPermission(false); }}
-        />
+        <PermissionDisclosureModal permission="location" busy={isLocating}
+          onAllow={() => void handleAllowLocation()} onCancel={() => { if (!isLocating) setShowLocationPermission(false); }} />
       )}
     </div>
   );

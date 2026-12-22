@@ -1149,7 +1149,7 @@ export const RecurringTransactionsCard: React.FC<RecurringTransactionsCardProps>
       {/* Modal: Add Custom Recurring Bill */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-carbon border border-nothing w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl relative font-mono text-white">
+          <div className="finance-dialog-glass bg-carbon border border-nothing w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl relative font-mono text-white">
             <div className="flex items-center justify-between pb-3 border-b border-nothing">
               <div className="flex items-center gap-2">
                 <Repeat className="w-4 h-4 text-red-500" />
@@ -1173,7 +1173,7 @@ export const RecurringTransactionsCard: React.FC<RecurringTransactionsCardProps>
                   placeholder="e.g. Gym Membership, WiFi Bill"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  className="w-full bg-obsidian border border-nothing rounded-xl px-3 py-2 text-white placeholder-content-3 focus:outline-none focus:border-red-500"
+                  className="w-full bg-obsidian border border-nothing rounded-xl px-3 py-2 text-white placeholder-content-3 focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -1187,7 +1187,7 @@ export const RecurringTransactionsCard: React.FC<RecurringTransactionsCardProps>
                     placeholder="1500"
                     value={newAmount}
                     onChange={(e) => setNewAmount(e.target.value)}
-                    className="w-full bg-obsidian border border-nothing rounded-xl px-3 py-2 text-white placeholder-content-3 focus:outline-none focus:border-red-500"
+                    className="w-full bg-obsidian border border-nothing rounded-xl px-3 py-2 text-white placeholder-content-3 focus:outline-none focus:border-focus-accent"
                   />
                 </div>
 
@@ -1200,7 +1200,7 @@ export const RecurringTransactionsCard: React.FC<RecurringTransactionsCardProps>
                     required
                     value={newDay}
                     onChange={(e) => setNewDay(e.target.value)}
-                    className="w-full bg-obsidian border border-nothing rounded-xl px-3 py-2 text-white focus:outline-none focus:border-red-500"
+                    className="w-full bg-obsidian border border-nothing rounded-xl px-3 py-2 text-white focus:outline-none focus:border-focus-accent"
                   />
                 </div>
               </div>
@@ -1211,7 +1211,7 @@ export const RecurringTransactionsCard: React.FC<RecurringTransactionsCardProps>
                   <select
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value)}
-                    className="w-full bg-obsidian border border-nothing rounded-xl px-3 py-2 text-white focus:outline-none focus:border-red-500"
+                    className="w-full bg-obsidian border border-nothing rounded-xl px-3 py-2 text-white focus:outline-none focus:border-focus-accent"
                   >
                     <option value="Bills & Utilities">Bills & Utilities</option>
                     <option value="Subscriptions">Subscriptions</option>
@@ -1228,7 +1228,7 @@ export const RecurringTransactionsCard: React.FC<RecurringTransactionsCardProps>
                   <select
                     value={newType}
                     onChange={(e) => setNewType(e.target.value as 'debit' | 'credit')}
-                    className="w-full bg-obsidian border border-nothing rounded-xl px-3 py-2 text-white focus:outline-none focus:border-red-500"
+                    className="w-full bg-obsidian border border-nothing rounded-xl px-3 py-2 text-white focus:outline-none focus:border-focus-accent"
                   >
                     <option value="debit">Expense (Debit)</option>
                     <option value="credit">Income (Credit)</option>
@@ -1243,7 +1243,7 @@ export const RecurringTransactionsCard: React.FC<RecurringTransactionsCardProps>
                   placeholder="e.g. Gold's Gym"
                   value={newPayee}
                   onChange={(e) => setNewPayee(e.target.value)}
-                  className="w-full bg-obsidian border border-nothing rounded-xl px-3 py-2 text-white placeholder-content-3 focus:outline-none focus:border-red-500"
+                  className="w-full bg-obsidian border border-nothing rounded-xl px-3 py-2 text-white placeholder-content-3 focus:outline-none focus:border-focus-accent"
                 />
               </div>
 

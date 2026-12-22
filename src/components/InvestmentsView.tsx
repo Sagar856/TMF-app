@@ -1034,7 +1034,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search investment transactions or accounts..."
-              className="w-full bg-[#111111] border border-red-500/60 rounded-xl py-1.5 pl-8 pr-7 text-xs font-mono text-white placeholder-content-3 focus:outline-none focus:ring-1 focus:ring-red-500"
+              className="w-full bg-[#111111] border border-red-500/60 rounded-xl py-1.5 pl-8 pr-7 text-xs font-mono text-white placeholder-content-3 focus:outline-none focus:ring-1 focus:ring-focus-accent"
             />
             <button
               type="button"
@@ -1140,7 +1140,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="w-full px-2.5 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                className="w-full px-2.5 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
               >
                 <option value="All">All Months</option>
                 <option value="2026-08">Aug 2026</option>
@@ -1157,7 +1157,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full px-2.5 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                className="w-full px-2.5 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
               >
                 <option value="All Categories">All Categories</option>
                 {availableCategories.map((c) => (
@@ -1175,7 +1175,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               <select
                 value={selectedDemat}
                 onChange={(e) => setSelectedDemat(e.target.value)}
-                className="w-full px-2.5 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                className="w-full px-2.5 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
               >
                 <option value="All">All Demat Accounts</option>
                 <option value="Zerodha">Zerodha (Kite)</option>
@@ -1197,7 +1197,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               <select
                 value={selectedAccount}
                 onChange={(e) => setSelectedAccount(e.target.value)}
-                className="w-full px-2.5 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                className="w-full px-2.5 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
               >
                 <option value="All Accounts">All Accounts</option>
                 {availableAccounts.map((a) => (
@@ -1215,7 +1215,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
               <select
                 value={selectedType}
                 onChange={(e) => setSelectedType(e.target.value)}
-                className="w-full px-2.5 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                className="w-full px-2.5 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
               >
                 <option value="All">All</option>
                 <option value="DEBIT">DEBIT</option>
@@ -2102,7 +2102,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                         applyMetalValuation(metalWeightGrams, 999, nextMetal);
                       }
                     }}
-                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                   >
                     <option value="Mutual Funds">Mutual Funds (SIP / Lump sum)</option>
                     <option value="Stocks">Direct Stocks & Equity ETFs</option>
@@ -2124,7 +2124,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     required
                     value={purchaseDate}
                     onChange={(e) => setPurchaseDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600 appearance-none font-mono"
+                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent appearance-none font-mono"
                   />
                 </div>
               </div>
@@ -2149,7 +2149,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                         ? 'e.g. Silver coins / 1 kg bar'
                         : 'e.g. Sovereign Gold Bond 2026'
                     }
-                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                   />
                 </div>
               )}
@@ -2447,7 +2447,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     onWheel={(e) => (e.target as HTMLElement).blur()}
                     onChange={(e) => setAmountInvested(e.target.value)}
                     placeholder="e.g. 50000"
-                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                   />
                 </div>
 
@@ -2462,7 +2462,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                     onWheel={(e) => (e.target as HTMLElement).blur()}
                     onChange={(e) => setCurrentValue(e.target.value)}
                     placeholder="e.g. 58200"
-                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600"
+                    className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent"
                   />
                 </div>
               </div>
@@ -2501,7 +2501,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                 <select
                   value={linkedAccountId}
                   onChange={(e) => setLinkedAccountId(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600 cursor-pointer"
+                  className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent cursor-pointer"
                 >
                   <option value="">-- Manual Selection --</option>
                   {accounts.map((acc) => (
@@ -2533,7 +2533,7 @@ export const InvestmentsView: React.FC<InvestmentsViewProps> = ({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g. Zerodha Demat account or SBI Branch Folio"
-                  className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-red-600 resize-none"
+                  className="w-full px-3 py-2 bg-[#181820] border border-[#333] rounded-xl text-xs text-white focus:outline-none focus:border-focus-accent resize-none"
                 />
               </div>
 

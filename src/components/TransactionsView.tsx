@@ -316,7 +316,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search title, payee, category..."
-              className="w-full pl-8 pr-8 py-1.5 bg-[#0a0a0a] border border-red-600/80 rounded-lg text-[11px] font-mono text-white placeholder-content-3 focus:outline-none focus:ring-1 focus:ring-red-500 shadow-inner"
+              className="w-full pl-8 pr-8 py-1.5 bg-[#0a0a0a] border border-red-600/80 rounded-lg text-[11px] font-mono text-white placeholder-content-3 focus:outline-none focus:ring-1 focus:ring-focus-accent shadow-inner"
             />
             <button
               type="button"
@@ -482,7 +482,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   type="date"
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -494,7 +494,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   type="date"
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 />
               </div>
 
@@ -505,7 +505,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 <select
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 >
                   <option value="All Categories">All Categories</option>
                   {categories.map((c) => (
@@ -524,7 +524,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   id="tx-filter-account"
                   value={accountFilter}
                   onChange={(e) => setAccountFilter(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 >
                   <option value="All">All Accounts</option>
                   {accountOptions.map((opt) => (
@@ -551,7 +551,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   id="tx-filter-type"
                   value={typeFilter}
                   onChange={(e) => setTypeFilter(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 >
                   <option value="All">All Types</option>
                   <option value="Debit">Debit</option>
@@ -567,7 +567,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   id="tx-filter-source"
                   value={sourceFilter}
                   onChange={(e) => setSourceFilter(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 >
                   <option value="All">All Sources</option>
                   {SOURCE_OPTIONS.map((s) => (
@@ -586,7 +586,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   id="tx-filter-tag"
                   value={tagFilter}
                   onChange={(e) => setTagFilter(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-red-600"
+                  className="w-full px-3 py-2 bg-[#0a0a0a] border border-[#222] rounded-xl text-xs font-mono text-white focus:outline-none focus:border-focus-accent"
                 >
                   <option value="All">All Tags</option>
                   {uniqueTags.map((tag) => (
