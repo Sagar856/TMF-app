@@ -511,8 +511,12 @@ physical-device behavior.
 
 The visible app version comes from `package.json` and the lockfile. Use the
 repository's documented release process and keep both version fields aligned;
-Android sideload `versionCode` is assigned by the release workflow. Never
-commit signing material.
+Android sideload `versionCode` is assigned by the release workflow. Play AABs
+come only from the manual `build-play-bundle.yml` (explicit `version_code`,
+`play-release` environment upload-key secrets); `npm run play:check` and
+`playRelease.test.ts` reject placeholder/draft text in `public/privacy.html`,
+so keep that policy factual when data flows or providers change. Never commit
+signing material.
 
 ## Keep this skill up to date
 

@@ -400,8 +400,10 @@ The repository is **not yet certified ready for publication**. Implemented:
 - Public `privacy.html` and `delete-account.html` pages, including a web-only
   sign-in/deletion route. Host these pages on the deployed site and use their
   HTTPS URLs in Play Console. Operator **Sagar Nanasaheb Bodkhe, India** and contact
-  **minarth.co@gmail.com** are configured; **retention and request-process details
-  still need completion before submission**.
+  **minarth.co@gmail.com** are configured. Retention and request-process details
+  (registered-address verification, 30-day response, Supabase Free plan without
+  automatic backups) were completed on 29 December 2026; update them if the plan
+  or process changes.
 - Explicit notification-data disclosure before granting access; GPS tagging and
   auto-extraction are off by default for new installs. Saved source message text
   and transaction locations can sync: do not claim that all information stays
@@ -466,8 +468,8 @@ checks do not certify live Supabase, SMTP delivery or physical Android behavior.
    OTP delivery/expiry/resend, password recovery, offline/reconnect sync and
    account deletion using disposable accounts. No production backend migration
    or real-email round trip is performed by editing this repository.
-2. Complete retention/request details in the privacy policy and choose/deploy
-   the production public HTTPS app URL. Complete the Data safety form
+2. Deploy the completed privacy policy (the live `privacy.html` must not show
+   the old draft notice). Complete the Data safety form
    (financial information, profile/email, notification-derived message text and
    optional location), Financial features declaration, content rating, app
    access/reviewer credentials, support contact and store screenshots.
@@ -489,11 +491,12 @@ Sources: [current target API requirements](https://support.google.com/googleplay
 For new phone-app submissions after August 31, 2026 the required target is
 Android 16 / API 36. Recheck Play Console at submission time.
 
-### Completing the privacy policy
+### Maintaining the privacy policy
 
-Edit `public/privacy.html`; the remaining bracketed retention/request fields
-and draft notices must be replaced before publishing. The operator and contact
-provided above are already filled in. Do not invent retention promises:
+`public/privacy.html` is complete for the current setup. `npm run play:check`
+fails again if any bracketed placeholder or draft notice is reintroduced. When
+the setup changes, update the policy with verified facts. Do not invent
+retention promises:
 
 1. **Operator:** enter the legal person or registered company responsible for
    MINARTH, country and any applicable business address. Keep the identity
@@ -769,7 +772,6 @@ configure Supabase redirects automatically. Set `ANDROID_VERSION_CODE` locally
 and run `npm run play:check` with the backend/public URL environment variables
 before building. This checks repository prerequisites, not live URL availability,
 legal sufficiency, deployed RLS, or whether Play already has a higher version.
-The current incomplete policy intentionally fails this check.
 
 The workflow checks prerequisites, runs tests and Android `lintRelease`, builds
 a signed release AAB, uploads the bundle/lint reports as artifacts and deletes

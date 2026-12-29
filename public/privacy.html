@@ -4,21 +4,20 @@
 <body>
 <main>
   <h1>MINARTH privacy information</h1>
-  <p>Updated: 26 November 2026. MINARTH is operated by Sagar Nanasaheb Bodkhe, India. This policy describes the app's implemented data flows. Retention and request-processing details below must be finalized before publication.</p>
+  <p>Updated: 29 December 2026. MINARTH is operated by Sagar Nanasaheb Bodkhe, India. This policy describes the app's implemented data flows.</p>
   <h2>Operator and privacy contact</h2>
   <ul>
     <li>App operator / data controller: Sagar Nanasaheb Bodkhe, India.</li>
     <li>Privacy and deletion contact: <a href="mailto:minarth.co@gmail.com">minarth.co@gmail.com</a>.</li>
-    <li>Privacy request process: [How you verify ownership, respond to access/correction/deletion requests, and the actual response timeframe].</li>
+    <li>Privacy request process: to access, correct or delete your data, email the contact above from the email address registered to your MINARTH account. To protect your records, requests are processed only when they come from that registered address. We respond within 30 days of receiving a request. Never send passwords, verification codes or bank messages.</li>
   </ul>
-  <h2>Retention (complete with your actual configuration)</h2>
+  <h2>Retention</h2>
   <ul>
-    <li>Live account and financial records: [When records are deleted, including any inactive-account policy].</li>
-    <li>Deletion requests: [Actual live-database deletion timeframe and any legally required exceptions].</li>
-    <li>Supabase database backups: [Backup retention period from your project's plan/configuration, and expiry after deletion].</li>
-    <li>Authentication, hosting and security logs: [Providers, actual retention periods, purposes and any exceptions].</li>
+    <li>Live account and financial records: kept while your account exists. MINARTH has no automatic inactive-account deletion; records remain until you delete them, reset your data or delete your account.</li>
+    <li>Deletion requests: in-app Delete account removes your sign-in account and associated live database rows as soon as the server confirms the deletion. Emailed deletion requests are completed within 30 days after the request is verified as coming from the registered address. If a law requires specific information to be kept, only that information is kept, and only for the required period.</li>
+    <li>Supabase database backups: MINARTH's Supabase project uses the Free plan, which does not create automatic daily database backups, so no Supabase backup copies remain after live deletion. If the project moves to a paid plan, deleted records may remain in daily backups until those backups expire (for example, 7 days on the Pro plan), and this policy will be updated.</li>
+    <li>Authentication, hosting and security logs: Supabase (authentication, API and database logs), Netlify and GitHub Pages (web hosting), Cloudflare (Turnstile security checks) and Resend (authentication email delivery) keep operational logs that can include IP addresses, request times, device or browser information and, for Resend, the recipient email address. These logs are used for security, abuse prevention and troubleshooting, and are kept for the retention period set by each provider's plan and policy. MINARTH does not extend those periods or use these logs for advertising.</li>
   </ul>
-  <p>These bracketed fields are not a completed legal policy. Replace every field with verified information and remove this notice before submitting the public URL to Google Play. Do not promise immediate deletion from backups if your providers retain them.</p>
   <h2>Information used</h2>
   <p>MINARTH stores your profile, email, financial accounts, transactions, loans, investments, categories and preferences locally. With a configured backend and sign-in, financial records and portable preferences are sent to the operator's Supabase project. Passwords and email verification are handled by Supabase Auth. Cloud rows are restricted to the signed-in user by database policies.</p>
   <h2>Optional permissions</h2>
