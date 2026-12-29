@@ -5,17 +5,22 @@ window.addEventListener('message', event => {
       event.origin === 'null' || event.data?.type !== 'minarth.challenge.start' ||
       typeof event.data.siteKey !== 'string' || !/^[\w-]{1,128}$/.test(event.data.siteKey)) return;
   started = true;
-  const result = token => window.parent.postMessage({ type: 'minarth.challenge.result', token }, event.origin);
+  const reply = message => window.parent.postMessage(message, event.origin);
+  const result = token => reply({ type: 'minarth.challenge.result', token });
+  const theme = ['light', 'dark'].includes(event.data.theme) ? event.data.theme : 'auto';
+  // Turnstile's flexible size needs at least 300px; narrower frames use the compact layout.
+  const compact = window.innerWidth < 300;
   const script = document.createElement('script');
   script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
   script.onerror = () => result('');
   script.onload = () => {
     try {
       window.turnstile.render('#widget', {
-        sitekey: event.data.siteKey, size: 'compact', theme: 'auto',
+        sitekey: event.data.siteKey, size: compact ? 'compact' : 'flexible', theme,
         callback: result, 'expired-callback': () => result(''), 'error-callback': () => result(''),
         'timeout-callback': () => result(''),
       });
+      reply({ type: 'minarth.challenge.size', height: compact ? 140 : 65 });
     } catch { result(''); }
   };
   document.head.appendChild(script);

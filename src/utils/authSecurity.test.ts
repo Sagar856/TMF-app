@@ -27,23 +27,30 @@ test('recovery requires an operator-pinned HTTPS link, not an arbitrary callback
   }
 });
 
-test('isolated widget returns proof/expiry only to its parent origin on web and Android', () => {
+test('isolated widget returns proof/expiry and its size only to its parent origin on web and Android', () => {
   const script = readFileSync(new URL('../../auth-challenge/widget.js', import.meta.url), 'utf8');
-  for (const origin of ['https://app.invalid', 'https://localhost']) {
+  for (const [origin, innerWidth, theme, size, height, rendered] of [
+    ['https://app.invalid', 402, 'light', 'flexible', 65, 'light'],
+    ['https://localhost', 271, 'unexpected', 'compact', 140, 'auto'],
+  ] as const) {
     const posted: unknown[] = [];
     let receive: (event: unknown) => void;
-    let callbacks: Record<string, (token?: string) => void>;
-    const parent = { postMessage: (event: { token: string }, target: string) => posted.push([event.token, target]) };
-    const window = { parent, addEventListener: (_: string, handler: typeof receive) => { receive = handler; },
-      turnstile: { render: (_: string, options: typeof callbacks) => { callbacks = options; } } };
+    let options: { size: string; theme: string; callback: (token: string) => void; 'expired-callback': () => void } | undefined;
+    const parent = { postMessage: (event: { type: string; token?: string; height?: number }, target: string) =>
+      posted.push([event.type, event.token ?? event.height, target]) };
+    const window = { parent, innerWidth, addEventListener: (_: string, handler: typeof receive) => { receive = handler; },
+      turnstile: { render: (_: string, value: typeof options) => { options = value; } } };
     runInNewContext(script, { window, document: { createElement: () => ({}), head: { appendChild: tag => tag.onload() } } });
-    const data = { type: 'minarth.challenge.start', siteKey: 'fixture' };
+    const data = { type: 'minarth.challenge.start', siteKey: 'fixture', theme };
     receive({ source: {}, origin, data });
-    assert.equal(callbacks, undefined);
+    assert.equal(options, undefined);
     receive({ source: parent, origin, data });
-    callbacks.callback('fresh-proof');
-    callbacks['expired-callback']();
-    assert.deepEqual(posted, [['fresh-proof', origin], ['', origin]]);
+    assert.equal(options?.size, size);
+    assert.equal(options?.theme, rendered);
+    options?.callback('fresh-proof');
+    options?.['expired-callback']();
+    assert.deepEqual(posted, [['minarth.challenge.size', height, origin],
+      ['minarth.challenge.result', 'fresh-proof', origin], ['minarth.challenge.result', '', origin]]);
   }
 });
 

@@ -569,6 +569,12 @@ until all steps are ready; do not roll back by disabling the hook or CAPTCHA.
    redeploy the challenge worker. If the app sets a CSP, permit the challenge
    origin in `frame-src`. Keep Android System WebView current; no remote script
    is installed on the app's origin and no native bridge allowlist change is needed.
+   The app sends its current light/dark theme; the page renders a full-width
+   65px Turnstile widget, or the 150×140px compact widget in frames narrower
+   than 300px, and reports that height to the app. **Redeploy the worker before
+   shipping app builds that use this display.** Older app builds ignore the
+   height message; with an older worker, newer app builds fall back to a 150px
+   frame after four seconds.
 5. Create a **managed Turnstile** widget restricted to the challenge hostname.
    Enable [Supabase Auth → Bot and Abuse Protection → CAPTCHA](https://supabase.com/docs/guides/auth/auth-captcha)
    with **Turnstile** and its *secret*. Set the *public* `VITE_TURNSTILE_SITE_KEY`
@@ -675,7 +681,11 @@ the Turnstile host is needed for Google. Keep existing quota, MFA and RLS setup.
 
 The web flow uses a same-tab PKCE code exchange; finish it in the tab where
 you started. Android uses the system Google account picker and a nonce-bound
-ID token verified by Supabase. Email signup/recovery and password grants
+ID token verified by Supabase. Before redirecting or opening the picker, the
+app reads the project's public `/auth/v1/settings`; if the Supabase Google
+provider is not enabled, it shows "Google sign-in is unavailable" instead of
+Supabase's `Unsupported provider` error page. Setting `VITE_GOOGLE_WEB_CLIENT_ID`
+only shows the button; step 3 must also be saved. Email signup/recovery and password grants
 continue to require Turnstile. **Google sign-in is a separate provider flow**:
 it relies on Google identity verification, not the email-form CAPTCHA or mail
 quota. No Google script runs on the financial app origin.

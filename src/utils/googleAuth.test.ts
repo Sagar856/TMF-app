@@ -48,7 +48,13 @@ function harness(native = false) {
   };
   let sentNonce = '';
   const plugin = { chooseAccount: async ({ nonce }: { nonce: string }) => { sentNonce = nonce; return { idToken: 'credential' }; } };
-  runInNewContext(bundle, { module, exports: module.exports, window: { location }, sessionStorage, URL, crypto: webcrypto, TextEncoder, console,
+  const settings = { ok: true, external: { email: true, google: true } as Record<string, boolean> };
+  const settingsRequests: { url: string; apikey?: string }[] = [];
+  const fetch = async (url: string, init?: { headers?: Record<string, string> }) => {
+    settingsRequests.push({ url, apikey: init?.headers?.apikey });
+    return { ok: settings.ok, json: async () => ({ external: settings.external }) };
+  };
+  runInNewContext(bundle, { module, exports: module.exports, window: { location }, sessionStorage, URL, crypto: webcrypto, TextEncoder, console, fetch,
     require: (name: string) => name === '@capacitor/core' ? { Capacitor: { isNativePlatform: () => native, getPlatform: () => native ? 'android' : 'web' },
       registerPlugin: () => plugin } : name === '@supabase/supabase-js' ? {
       createClient: (_url: string, _key: string, options?: { auth: { storageKey: string; storage?: Storage; flowType: string } }) => {
@@ -66,8 +72,28 @@ function harness(native = false) {
       },
     } : require(name),
   });
-  return { api: module.exports as typeof GoogleAuth, store, auth, plugin, provider, promoted, navigations };
+  return { api: module.exports as typeof GoogleAuth, store, auth, plugin, provider, promoted, navigations, settings, settingsRequests };
 }
+
+test('a Google provider disabled in Supabase fails in the app before any redirect or account chooser', async () => {
+  for (const native of [false, true]) {
+    const { api, plugin, navigations, settings, settingsRequests, store } = harness(native);
+    let chooserOpened = false;
+    plugin.chooseAccount = async () => { chooserOpened = true; return { idToken: 'credential' }; };
+    settings.external = { email: true, google: false };
+    await assert.rejects(api.continueWithGoogle(), /Google sign-in is unavailable/);
+    settings.external = { email: true, google: true };
+    settings.ok = false;
+    await assert.rejects(api.continueWithGoogle(), /Google sign-in is unavailable/);
+    assert.deepEqual(settingsRequests.map(request => ({ ...request })), [
+      { url: 'https://test.supabase.co/auth/v1/settings', apikey: 'test' },
+      { url: 'https://test.supabase.co/auth/v1/settings', apikey: 'test' },
+    ]);
+    assert.equal(navigations.length, 0);
+    assert.equal(chooserOpened, false);
+    assert.equal(store.size, 0);
+  }
+});
 
 test('web Google sign-in returns under the app subpath, promotes only the Supabase session and consumes the pending attempt', async () => {
   const { api, promoted, store, navigations } = harness();

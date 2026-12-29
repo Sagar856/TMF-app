@@ -46,8 +46,24 @@ async function admitSession(session: Session | null) {
   return result.data;
 }
 
+async function assertGoogleProviderEnabled() {
+  const env = import.meta.env;
+  let enabled = false;
+  try {
+    // A disabled provider otherwise surfaces as Supabase's raw JSON error page or a failed Android exchange.
+    const response = await fetch(new URL('auth/v1/settings', `${env.VITE_SUPABASE_URL.replace(/\/+$/, '')}/`).href, {
+      headers: { apikey: env.VITE_SUPABASE_ANON_KEY }, cache: 'no-store',
+    });
+    enabled = response.ok && (await response.json())?.external?.google === true;
+  } catch { enabled = false; }
+  if (!enabled) {
+    throw new Error(env.DEV ? `${unavailable} Enable Google in Supabase → Authentication → Sign In / Providers.` : unavailable);
+  }
+}
+
 export async function continueWithGoogle() {
   if (!googleSignInEnabled || !globalThis.crypto?.subtle) throw new Error(unavailable);
+  await assertGoogleProviderEnabled();
   if (!Capacitor.isNativePlatform()) {
     const here = new URL(window.location.href);
     if (here.searchParams.has('delete-account')) sessionStorage.setItem(deleteIntent, '1');

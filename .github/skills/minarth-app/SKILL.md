@@ -125,7 +125,14 @@ behavior.
   its own build-time `VITE_TURNSTILE_SITE_KEY`/`VITE_AUTH_CHALLENGE_URL` and a
   `frame-ancestors` entry in `auth-challenge/_headers` (Pages, minarth.in,
   Android, `http://localhost:3000`; Vercel is intentionally excluded), plus a
-  worker redeploy. Netlify runs `check-auth-challenge.mjs` before building. Follow README Auth abuse
+  worker redeploy. Netlify runs `check-auth-challenge.mjs` before building.
+  The frame posts `minarth.challenge.start` with the site key and app theme;
+  `widget.js` renders a flexible (65px) or, below 300px, compact (140px)
+  widget and replies with `minarth.challenge.size`. Only messages from that
+  frame and origin are accepted; no size message means an older worker and a
+  150px fallback. Keep the iframe `color-scheme: light`, matching the
+  transparent challenge page, or Chromium paints an opaque white backdrop.
+  Redeploy the worker before shipping app changes to this protocol. Follow README Auth abuse
   protection deployment gates; test offline with `authFlow.test.ts` and
   `authSecurity.test.ts`. Hosted behavior and device delivery are separate checks.
 - `VITE_GOOGLE_WEB_CLIENT_ID` enables Google in both public auth forms.
@@ -133,6 +140,8 @@ behavior.
   the callback from the service-worker shell cache and keep its verifier in
   the initiating tab. `native/google-auth-plugin/` uses Credential Manager on
   explicit button presses; Supabase checks the raw nonce against Google's hash.
+  Both paths first require `/auth/v1/settings` to report `external.google`;
+  a disabled provider fails in-app before redirecting or opening the picker.
   Promote only a confirmed Supabase session and preserve MFA/owner gates. No
   Gmail scopes, manual email linking, embedded Google scripts or Google client
   secret in builds. Google grants are separate from CAPTCHA-protected email
